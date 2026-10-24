@@ -156,10 +156,28 @@ export function useHabitsViewModel() {
     }
   }, []);
 
+  const [isReorderMode, setIsReorderMode] = useState<boolean>(false);
+
+  const reorderHabits = useCallback(
+    async (orderedHabits: Habit[]) => {
+      setHabits(orderedHabits);
+      try {
+        await container.reorderHabitsUseCase.execute(orderedHabits.map((h) => h.id));
+      } catch (error) {
+        console.error('Failed to save reordered habits:', error);
+        refreshData();
+      }
+    },
+    [refreshData]
+  );
+
   return {
     habits,
     archivedHabits,
     isLoading,
+    isReorderMode,
+    setIsReorderMode,
+    reorderHabits,
     toggleToday,
     toggleDate,
     createHabit,

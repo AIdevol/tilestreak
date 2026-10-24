@@ -10,6 +10,7 @@ import { DashboardEmptyState } from '../presentation/components/dashboard/Dashbo
 import { DashboardHeader } from '../presentation/components/dashboard/DashboardHeader';
 import { FloatingActionButton } from '../presentation/components/dashboard/FloatingActionButton';
 import { HabitCard } from '../presentation/components/dashboard/HabitCard';
+import { ReorderHabitsView } from '../presentation/components/dashboard/ReorderHabitsView';
 import { AddHabitModal } from '../presentation/components/modals/AddHabitModal';
 import { ArchiveModal } from '../presentation/components/modals/ArchiveModal';
 import { SettingsModal } from '../presentation/components/modals/SettingsModal';
@@ -21,6 +22,9 @@ export default function DashboardScreen() {
     habits,
     archivedHabits,
     isLoading,
+    isReorderMode,
+    setIsReorderMode,
+    reorderHabits,
     toggleToday,
     toggleDate,
     createHabit,
@@ -37,64 +41,79 @@ export default function DashboardScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <View style={styles.screenContainer}>
-        {/* Header */}
-        <DashboardHeader
-          onOpenArchive={() => setIsArchiveModalOpen(true)}
-          onOpenSettings={() => setIsSettingsModalOpen(true)}
-        />
-
-        {/* Content Area: Loading vs Empty State vs Habits List */}
-        {isLoading ? (
-          <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color="#4CAF50" />
-          </View>
-        ) : habits.length === 0 ? (
-          <DashboardEmptyState onCreateHabit={() => setIsAddModalOpen(true)} />
+        {/* Reorder Mode View vs Normal Dashboard */}
+        {isReorderMode ? (
+          <ReorderHabitsView
+            habits={habits}
+            onDone={(ordered) => {
+              reorderHabits(ordered);
+              setIsReorderMode(false);
+            }}
+          />
         ) : (
           <>
-            <ScrollView
-              style={styles.scrollContainer}
-              contentContainerStyle={styles.scrollContent}
-              showsVerticalScrollIndicator={false}>
-              <View style={styles.cardsList}>
-                {habits.map((habit) => (
-                  <HabitCard
-                    key={habit.id}
-                    habit={habit}
-                    onToggleToday={toggleToday}
-                    onToggleDate={toggleDate}
-                  />
-                ))}
-              </View>
-            </ScrollView>
+            {/* Header */}
+            <DashboardHeader
+              onOpenArchive={() => setIsArchiveModalOpen(true)}
+              onOpenSettings={() => setIsSettingsModalOpen(true)}
+            />
 
-            {/* Floating Action Button only shown when list has items */}
-            <FloatingActionButton onPress={() => setIsAddModalOpen(true)} />
+            {/* Content Area: Loading vs Empty State vs Habits List */}
+            {isLoading ? (
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator size="large" color="#4CAF50" />
+              </View>
+            ) : habits.length === 0 ? (
+              <DashboardEmptyState onCreateHabit={() => setIsAddModalOpen(true)} />
+            ) : (
+              <>
+                <ScrollView
+                  style={styles.scrollContainer}
+                  contentContainerStyle={styles.scrollContent}
+                  showsVerticalScrollIndicator={false}>
+                  <View style={styles.cardsList}>
+                    {habits.map((habit) => (
+                      <HabitCard
+                        key={habit.id}
+                        habit={habit}
+                        onToggleToday={toggleToday}
+                        onToggleDate={toggleDate}
+                        onLongPress={() => setIsReorderMode(true)}
+                      />
+                    ))}
+                  </View>
+                </ScrollView>
+
+                {/* Floating Action Button only shown when list has items */}
+                <FloatingActionButton onPress={() => setIsAddModalOpen(true)} />
+              </>
+            )}
+
+            {/* Modals */}
+            <AddHabitModal
+              visible={isAddModalOpen}
+              onClose={() => setIsAddModalOpen(false)}
+              onSubmit={createHabit}
+            />
+
+            <ArchiveModal
+              visible={isArchiveModalOpen}
+              onClose={() => setIsArchiveModalOpen(false)}
+              archivedHabits={archivedHabits}
+              activeHabits={habits}
+              onRestoreHabit={restoreHabit}
+              onArchiveHabit={archiveHabit}
+            />
+
+            <SettingsModal
+              visible={isSettingsModalOpen}
+              onClose={() => setIsSettingsModalOpen(false)}
+              onResetDemoData={resetDemoData}
+              onClearAllHabits={clearAllHabits}
+              onOpenReorder={() => setIsReorderMode(true)}
+            />
           </>
         )}
-
-        {/* Modals */}
-        <AddHabitModal
-          visible={isAddModalOpen}
-          onClose={() => setIsAddModalOpen(false)}
-          onSubmit={createHabit}
-        />
-
-        <ArchiveModal
-          visible={isArchiveModalOpen}
-          onClose={() => setIsArchiveModalOpen(false)}
-          archivedHabits={archivedHabits}
-          activeHabits={habits}
-          onRestoreHabit={restoreHabit}
-          onArchiveHabit={archiveHabit}
-        />
-
-        <SettingsModal
-          visible={isSettingsModalOpen}
-          onClose={() => setIsSettingsModalOpen(false)}
-          onResetDemoData={resetDemoData}
-          onClearAllHabits={clearAllHabits}
-        />
       </View>
     </SafeAreaView>
   );

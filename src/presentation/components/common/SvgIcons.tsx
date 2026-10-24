@@ -181,6 +181,19 @@ export function CloseIcon({ size = 22, color = '#F2F3F5', strokeWidth = 2 }: Ico
   );
 }
 
+export function DragHandleIcon({ size = 22, color = '#C4C7CF', strokeWidth = 2 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M5 8h14M5 12h14M5 16h14"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
+
 export function RenderHabitIcon({
   icon,
   size = 22,

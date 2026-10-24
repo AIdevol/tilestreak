@@ -15,6 +15,7 @@ interface SettingsModalProps {
   onClose: () => void;
   onResetDemoData: () => void;
   onClearAllHabits: () => void;
+  onOpenReorder?: () => void;
 }
 
 export function SettingsModal({
@@ -22,6 +23,7 @@ export function SettingsModal({
   onClose,
   onResetDemoData,
   onClearAllHabits,
+  onOpenReorder,
 }: SettingsModalProps) {
   return (
     <Modal
@@ -55,7 +57,16 @@ export function SettingsModal({
           </View>
 
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>DATA MANAGEMENT</Text>
+            <Text style={styles.sectionTitle}>HABITS MANAGEMENT</Text>
+            <TouchableOpacity
+              onPress={() => {
+                onClose();
+                onOpenReorder?.();
+              }}
+              style={styles.reorderButton}>
+              <Text style={styles.reorderButtonText}>Reorder Habits</Text>
+            </TouchableOpacity>
+
             <TouchableOpacity
               onPress={() => {
                 onClearAllHabits();
@@ -64,6 +75,7 @@ export function SettingsModal({
               style={styles.dangerButton}>
               <Text style={styles.dangerButtonText}>Clear All Habits (Empty State)</Text>
             </TouchableOpacity>
+
             <TouchableOpacity
               onPress={() => {
                 onResetDemoData();
@@ -132,6 +144,20 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: ThemeColors.textPrimary,
+  },
+  reorderButton: {
+    marginTop: 10,
+    backgroundColor: '#1E232B',
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#303642',
+  },
+  reorderButtonText: {
+    color: ThemeColors.textPrimary,
+    fontWeight: '600',
+    fontSize: 14,
   },
   dangerButton: {
     marginTop: 10,

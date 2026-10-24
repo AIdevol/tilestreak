@@ -25,4 +25,5 @@ export interface Habit {
   completedDates: Record<string, boolean>; // 'YYYY-MM-DD': true
   createdAt: string;
   isArchived?: boolean;
+  order?: number;
 }

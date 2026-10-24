@@ -6,4 +6,5 @@ export interface IHabitRepository {
   saveHabit(habit: Habit): Promise<void>;
   saveHabits(habits: Habit[]): Promise<void>;
   deleteHabit(id: string): Promise<void>;
+  reorderHabits(orderedIds: string[]): Promise<void>;
 }

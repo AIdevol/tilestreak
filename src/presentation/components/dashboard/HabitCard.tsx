@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Habit } from '../../../core/domain/models/habit.model';
 import { StreakCalculatorService } from '../../../core/services/streak-calculator.service';
 import { ThemeColors } from '../../theme/colors';
@@ -18,12 +18,16 @@ export const HabitCard = React.memo(function HabitCard({
   habit,
   onToggleToday,
   onToggleDate,
+  onLongPress,
 }: HabitCardProps) {
   const streakInfo = StreakCalculatorService.calculate(habit);
   const isDoneToday = streakInfo.isCompletedToday;
 
   return (
-    <View style={styles.cardContainer}>
+    <Pressable
+      onLongPress={() => onLongPress?.(habit)}
+      delayLongPress={350}
+      style={styles.cardContainer}>
       <View style={styles.headerRow}>
         {/* Left Icon Badge */}
         <View
@@ -79,7 +83,7 @@ export const HabitCard = React.memo(function HabitCard({
         habit={habit}
         onTilePress={(dateStr) => onToggleDate?.(habit.id, dateStr)}
       />
-    </View>
+    </Pressable>
   );
 });
 

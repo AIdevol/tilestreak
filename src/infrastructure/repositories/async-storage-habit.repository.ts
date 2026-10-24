@@ -69,4 +69,26 @@ export class AsyncStorageHabitRepository implements IHabitRepository {
     const filtered = habits.filter((h) => h.id !== id);
     await this.saveHabits(filtered);
   }
+
+  public async reorderHabits(orderedIds: string[]): Promise<void> {
+    const habits = await this.getHabits();
+    const habitMap = new Map(habits.map((h) => [h.id, h]));
+    const reordered: Habit[] = [];
+
+    for (let i = 0; i < orderedIds.length; i++) {
+      const id = orderedIds[i];
+      const h = habitMap.get(id);
+      if (h) {
+        reordered.push({ ...h, order: i });
+        habitMap.delete(id);
+      }
+    }
+
+    // Append any remaining habits not present in orderedIds
+    for (const remaining of habitMap.values()) {
+      reordered.push(remaining);
+    }
+
+    await this.saveHabits(reordered);
+  }
 }
