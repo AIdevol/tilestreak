@@ -1,98 +1,122 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
+import React, { useState } from 'react';
+import {
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { DashboardHeader } from '../presentation/components/dashboard/DashboardHeader';
+import { FloatingActionButton } from '../presentation/components/dashboard/FloatingActionButton';
+import { HabitCard } from '../presentation/components/dashboard/HabitCard';
+import { AddHabitModal } from '../presentation/components/modals/AddHabitModal';
+import { ArchiveModal } from '../presentation/components/modals/ArchiveModal';
+import { SettingsModal } from '../presentation/components/modals/SettingsModal';
+import { useHabitsViewModel } from '../presentation/hooks/useHabitsViewModel';
+import { ThemeColors } from '../presentation/theme/colors';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+export default function DashboardScreen() {
+  const {
+    habits,
+    archivedHabits,
+    isLoading,
+    toggleToday,
+    toggleDate,
+    createHabit,
+    archiveHabit,
+    restoreHabit,
+    resetDemoData,
+  } = useHabitsViewModel();
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isArchiveModalOpen, setIsArchiveModalOpen] = useState(false);
+  const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
+
   return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
-}
+    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+      <View style={styles.screenContainer}>
+        {/* Header */}
+        <DashboardHeader
+          onOpenArchive={() => setIsArchiveModalOpen(true)}
+          onOpenSettings={() => setIsSettingsModalOpen(true)}
+        />
 
-export default function HomeScreen() {
-  return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
+        {/* Habits Scroll List */}
+        {isLoading ? (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color="#4CAF50" />
+          </View>
+        ) : (
+          <ScrollView
+            style={styles.scrollContainer}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}>
+            <View style={styles.cardsList}>
+              {habits.map((habit) => (
+                <HabitCard
+                  key={habit.id}
+                  habit={habit}
+                  onToggleToday={toggleToday}
+                  onToggleDate={toggleDate}
+                />
+              ))}
+            </View>
+          </ScrollView>
+        )}
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
+        {/* Floating Action Button */}
+        <FloatingActionButton onPress={() => setIsAddModalOpen(true)} />
 
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
+        {/* Modals */}
+        <AddHabitModal
+          visible={isAddModalOpen}
+          onClose={() => setIsAddModalOpen(false)}
+          onSubmit={createHabit}
+        />
 
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
+        <ArchiveModal
+          visible={isArchiveModalOpen}
+          onClose={() => setIsArchiveModalOpen(false)}
+          archivedHabits={archivedHabits}
+          activeHabits={habits}
+          onRestoreHabit={restoreHabit}
+          onArchiveHabit={archiveHabit}
+        />
+
+        <SettingsModal
+          visible={isSettingsModalOpen}
+          onClose={() => setIsSettingsModalOpen(false)}
+          onResetDemoData={resetDemoData}
+        />
+      </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
-  },
   safeArea: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
+    backgroundColor: ThemeColors.background,
   },
-  heroSection: {
+  screenContainer: {
+    flex: 1,
+    backgroundColor: ThemeColors.background,
+    position: 'relative',
+  },
+  scrollContainer: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingHorizontal: 16,
+    paddingBottom: 100, // extra padding so FAB never covers the last card
+  },
+  cardsList: {
+    flexDirection: 'column',
+    gap: 12,
+  },
+  loadingContainer: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
-  },
-  title: {
-    textAlign: 'center',
-  },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
   },
 });

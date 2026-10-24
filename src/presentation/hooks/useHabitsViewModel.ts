@@ -1,0 +1,160 @@
+import { useCallback, useEffect, useState } from 'react';
+import { container } from '../../core/di/container';
+import { Habit } from '../../core/domain/models/habit.model';
+import { getTodayISODate } from '../../core/services/date.utils';
+import { CreateHabitDTO } from '../../core/use-cases/create-habit.use-case';
+import { getInitialSeedHabits } from '../../infrastructure/repositories/initial-seed.data';
+
+export function useHabitsViewModel() {
+  const [habits, setHabits] = useState<Habit[]>([]);
+  const [archivedHabits, setArchivedHabits] = useState<Habit[]>([]);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+
+  const refreshData = useCallback(async () => {
+    try {
+      const all = await container.getHabitsUseCase.execute(true);
+      setHabits(all.filter((h) => !h.isArchived));
+      setArchivedHabits(all.filter((h) => h.isArchived));
+    } catch (error) {
+      console.error('Error refreshing habits:', error);
+    }
+  }, []);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    container.getHabitsUseCase
+      .execute(true)
+      .then((all) => {
+        if (isMounted) {
+          setHabits(all.filter((h) => !h.isArchived));
+          setArchivedHabits(all.filter((h) => h.isArchived));
+          setIsLoading(false);
+        }
+      })
+      .catch((error) => {
+        console.error('Error initializing habits in ViewModel:', error);
+        if (isMounted) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const toggleToday = useCallback(
+    async (habitId: string) => {
+      const todayStr = getTodayISODate();
+
+      // Optimistic update
+      setHabits((prev) =>
+        prev.map((h) => {
+          if (h.id !== habitId) return h;
+          const nextCompleted = { ...h.completedDates };
+          if (nextCompleted[todayStr]) {
+            delete nextCompleted[todayStr];
+          } else {
+            nextCompleted[todayStr] = true;
+          }
+          return { ...h, completedDates: nextCompleted };
+        })
+      );
+
+      try {
+        await container.toggleHabitDayUseCase.execute(habitId, todayStr);
+      } catch (error) {
+        console.error('Failed to toggle habit today:', error);
+        refreshData();
+      }
+    },
+    [refreshData]
+  );
+
+  const toggleDate = useCallback(
+    async (habitId: string, dateString: string) => {
+      // Optimistic update
+      setHabits((prev) =>
+        prev.map((h) => {
+          if (h.id !== habitId) return h;
+          const nextCompleted = { ...h.completedDates };
+          if (nextCompleted[dateString]) {
+            delete nextCompleted[dateString];
+          } else {
+            nextCompleted[dateString] = true;
+          }
+          return { ...h, completedDates: nextCompleted };
+        })
+      );
+
+      try {
+        await container.toggleHabitDayUseCase.execute(habitId, dateString);
+      } catch (error) {
+        console.error('Failed to toggle habit date:', error);
+        refreshData();
+      }
+    },
+    [refreshData]
+  );
+
+  const createHabit = useCallback(
+    async (dto: CreateHabitDTO) => {
+      try {
+        const created = await container.createHabitUseCase.execute(dto);
+        setHabits((prev) => [created, ...prev]);
+      } catch (error) {
+        console.error('Failed to create habit:', error);
+        refreshData();
+      }
+    },
+    [refreshData]
+  );
+
+  const archiveHabit = useCallback(
+    async (habitId: string) => {
+      try {
+        await container.archiveHabitUseCase.execute(habitId, true);
+        refreshData();
+      } catch (error) {
+        console.error('Failed to archive habit:', error);
+      }
+    },
+    [refreshData]
+  );
+
+  const restoreHabit = useCallback(
+    async (habitId: string) => {
+      try {
+        await container.archiveHabitUseCase.execute(habitId, false);
+        refreshData();
+      } catch (error) {
+        console.error('Failed to restore habit:', error);
+      }
+    },
+    [refreshData]
+  );
+
+  const resetDemoData = useCallback(async () => {
+    try {
+      const seed = getInitialSeedHabits();
+      await container.habitRepository.saveHabits(seed);
+      setHabits(seed.filter((h) => !h.isArchived));
+      setArchivedHabits([]);
+    } catch (error) {
+      console.error('Failed to reset demo habits:', error);
+    }
+  }, []);
+
+  return {
+    habits,
+    archivedHabits,
+    isLoading,
+    toggleToday,
+    toggleDate,
+    createHabit,
+    archiveHabit,
+    restoreHabit,
+    resetDemoData,
+  };
+}
