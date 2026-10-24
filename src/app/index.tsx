@@ -6,6 +6,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { DashboardEmptyState } from '../presentation/components/dashboard/DashboardEmptyState';
 import { DashboardHeader } from '../presentation/components/dashboard/DashboardHeader';
 import { FloatingActionButton } from '../presentation/components/dashboard/FloatingActionButton';
 import { HabitCard } from '../presentation/components/dashboard/HabitCard';
@@ -26,6 +27,7 @@ export default function DashboardScreen() {
     archiveHabit,
     restoreHabit,
     resetDemoData,
+    clearAllHabits,
   } = useHabitsViewModel();
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -41,31 +43,35 @@ export default function DashboardScreen() {
           onOpenSettings={() => setIsSettingsModalOpen(true)}
         />
 
-        {/* Habits Scroll List */}
+        {/* Content Area: Loading vs Empty State vs Habits List */}
         {isLoading ? (
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="large" color="#4CAF50" />
           </View>
+        ) : habits.length === 0 ? (
+          <DashboardEmptyState onCreateHabit={() => setIsAddModalOpen(true)} />
         ) : (
-          <ScrollView
-            style={styles.scrollContainer}
-            contentContainerStyle={styles.scrollContent}
-            showsVerticalScrollIndicator={false}>
-            <View style={styles.cardsList}>
-              {habits.map((habit) => (
-                <HabitCard
-                  key={habit.id}
-                  habit={habit}
-                  onToggleToday={toggleToday}
-                  onToggleDate={toggleDate}
-                />
-              ))}
-            </View>
-          </ScrollView>
-        )}
+          <>
+            <ScrollView
+              style={styles.scrollContainer}
+              contentContainerStyle={styles.scrollContent}
+              showsVerticalScrollIndicator={false}>
+              <View style={styles.cardsList}>
+                {habits.map((habit) => (
+                  <HabitCard
+                    key={habit.id}
+                    habit={habit}
+                    onToggleToday={toggleToday}
+                    onToggleDate={toggleDate}
+                  />
+                ))}
+              </View>
+            </ScrollView>
 
-        {/* Floating Action Button */}
-        <FloatingActionButton onPress={() => setIsAddModalOpen(true)} />
+            {/* Floating Action Button only shown when list has items */}
+            <FloatingActionButton onPress={() => setIsAddModalOpen(true)} />
+          </>
+        )}
 
         {/* Modals */}
         <AddHabitModal
@@ -87,6 +93,7 @@ export default function DashboardScreen() {
           visible={isSettingsModalOpen}
           onClose={() => setIsSettingsModalOpen(false)}
           onResetDemoData={resetDemoData}
+          onClearAllHabits={clearAllHabits}
         />
       </View>
     </SafeAreaView>

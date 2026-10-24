@@ -14,12 +14,14 @@ interface SettingsModalProps {
   visible: boolean;
   onClose: () => void;
   onResetDemoData: () => void;
+  onClearAllHabits: () => void;
 }
 
 export function SettingsModal({
   visible,
   onClose,
   onResetDemoData,
+  onClearAllHabits,
 }: SettingsModalProps) {
   return (
     <Modal
@@ -56,11 +58,19 @@ export function SettingsModal({
             <Text style={styles.sectionTitle}>DATA MANAGEMENT</Text>
             <TouchableOpacity
               onPress={() => {
-                onResetDemoData();
+                onClearAllHabits();
                 onClose();
               }}
               style={styles.dangerButton}>
-              <Text style={styles.dangerButtonText}>Reset to Mockup Demo Habits</Text>
+              <Text style={styles.dangerButtonText}>Clear All Habits (Empty State)</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => {
+                onResetDemoData();
+                onClose();
+              }}
+              style={styles.resetButton}>
+              <Text style={styles.resetButtonText}>Reset to Mockup Demo Habits</Text>
             </TouchableOpacity>
           </View>
         </Pressable>
@@ -125,6 +135,20 @@ const styles = StyleSheet.create({
   },
   dangerButton: {
     marginTop: 10,
+    backgroundColor: 'rgba(244, 67, 54, 0.12)',
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(244, 67, 54, 0.3)',
+  },
+  dangerButtonText: {
+    color: '#EF5350',
+    fontWeight: '600',
+    fontSize: 14,
+  },
+  resetButton: {
+    marginTop: 10,
     backgroundColor: '#262930',
     borderRadius: 12,
     paddingVertical: 12,
@@ -132,7 +156,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#363942',
   },
-  dangerButtonText: {
+  resetButtonText: {
     color: '#FF9800',
     fontWeight: '600',
     fontSize: 14,

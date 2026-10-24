@@ -146,6 +146,16 @@ export function useHabitsViewModel() {
     }
   }, []);
 
+  const clearAllHabits = useCallback(async () => {
+    try {
+      await container.habitRepository.saveHabits([]);
+      setHabits([]);
+      setArchivedHabits([]);
+    } catch (error) {
+      console.error('Failed to clear habits:', error);
+    }
+  }, []);
+
   return {
     habits,
     archivedHabits,
@@ -156,5 +166,6 @@ export function useHabitsViewModel() {
     archiveHabit,
     restoreHabit,
     resetDemoData,
+    clearAllHabits,
   };
 }
