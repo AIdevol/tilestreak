@@ -32,6 +32,12 @@ export default function RootLayout() {
           animation: 'fade',
         }}>
         <Stack.Screen name="index" />
+        <Stack.Screen
+          name="habit/[id]"
+          options={{
+            animation: 'slide_from_right',
+          }}
+        />
       </Stack>
     </ThemeProvider>
   );

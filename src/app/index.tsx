@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
@@ -76,6 +77,7 @@ export default function DashboardScreen() {
                       <HabitCard
                         key={habit.id}
                         habit={habit}
+                        onPress={(h) => router.push({ pathname: '/habit/[id]', params: { id: h.id } })}
                         onToggleToday={toggleToday}
                         onToggleDate={toggleDate}
                         onLongPress={() => setIsReorderMode(true)}

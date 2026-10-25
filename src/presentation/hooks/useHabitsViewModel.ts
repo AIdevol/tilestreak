@@ -3,6 +3,7 @@ import { container } from '../../core/di/container';
 import { Habit } from '../../core/domain/models/habit.model';
 import { getTodayISODate } from '../../core/services/date.utils';
 import { CreateHabitDTO } from '../../core/use-cases/create-habit.use-case';
+import { UpdateHabitDTO } from '../../core/use-cases/update-habit.use-case';
 import { getInitialSeedHabits } from '../../infrastructure/repositories/initial-seed.data';
 
 export function useHabitsViewModel() {
@@ -111,6 +112,21 @@ export function useHabitsViewModel() {
     [refreshData]
   );
 
+  const updateHabit = useCallback(
+    async (dto: UpdateHabitDTO) => {
+      try {
+        const updated = await container.updateHabitUseCase.execute(dto);
+        setHabits((prev) => prev.map((h) => (h.id === updated.id ? updated : h)));
+        return updated;
+      } catch (error) {
+        console.error('Failed to update habit:', error);
+        refreshData();
+        return null;
+      }
+    },
+    [refreshData]
+  );
+
   const archiveHabit = useCallback(
     async (habitId: string) => {
       try {
@@ -181,9 +197,11 @@ export function useHabitsViewModel() {
     toggleToday,
     toggleDate,
     createHabit,
+    updateHabit,
     archiveHabit,
     restoreHabit,
     resetDemoData,
     clearAllHabits,
+    refreshData,
   };
 }

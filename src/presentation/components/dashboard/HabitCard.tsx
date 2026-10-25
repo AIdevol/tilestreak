@@ -11,6 +11,7 @@ interface HabitCardProps {
   habit: Habit;
   onToggleToday: (habitId: string) => void;
   onToggleDate?: (habitId: string, dateString: string) => void;
+  onPress?: (habit: Habit) => void;
   onLongPress?: (habit: Habit) => void;
 }
 
@@ -18,6 +19,7 @@ export const HabitCard = React.memo(function HabitCard({
   habit,
   onToggleToday,
   onToggleDate,
+  onPress,
   onLongPress,
 }: HabitCardProps) {
   const streakInfo = StreakCalculatorService.calculate(habit);
@@ -25,6 +27,7 @@ export const HabitCard = React.memo(function HabitCard({
 
   return (
     <Pressable
+      onPress={() => onPress?.(habit)}
       onLongPress={() => onLongPress?.(habit)}
       delayLongPress={350}
       style={styles.cardContainer}>

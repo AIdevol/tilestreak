@@ -9,8 +9,9 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { HabitIconType } from '../../../core/domain/models/habit.model';
+import { Habit, HabitIconType } from '../../../core/domain/models/habit.model';
 import { CreateHabitDTO } from '../../../core/use-cases/create-habit.use-case';
+import { UpdateHabitDTO } from '../../../core/use-cases/update-habit.use-case';
 import { HabitColorPalettes, ThemeColors } from '../../theme/colors';
 import {
   ChevronRightIcon,
@@ -25,6 +26,8 @@ interface AddHabitModalProps {
   visible: boolean;
   onClose: () => void;
   onSubmit: (dto: CreateHabitDTO) => void;
+  habitToEdit?: Habit | null;
+  onUpdate?: (dto: UpdateHabitDTO) => void;
 }
 
 const REMINDER_OPTIONS = [
@@ -35,18 +38,35 @@ const REMINDER_OPTIONS = [
   { label: 'Off', value: undefined },
 ];
 
-export function AddHabitModal({ visible, onClose, onSubmit }: AddHabitModalProps) {
-  const [name, setName] = useState('Read 20 pages');
-  const [description, setDescription] = useState('Before bed');
-  const [selectedIcon, setSelectedIcon] = useState<HabitIconType>('book');
-  const [selectedColor, setSelectedColor] = useState(HabitColorPalettes[0]);
-  const [goalType, setGoalType] = useState<'Daily' | 'Weekly' | 'Monthly'>('Weekly');
-  const [timesPerWeek, setTimesPerWeek] = useState(3);
+export function AddHabitModal({
+  visible,
+  onClose,
+  onSubmit,
+  habitToEdit,
+  onUpdate,
+}: AddHabitModalProps) {
+  const isEditing = Boolean(habitToEdit);
+  const [name, setName] = useState(habitToEdit?.name ?? 'Read 20 pages');
+  const [description, setDescription] = useState(habitToEdit?.description ?? 'Before bed');
+  const [selectedIcon, setSelectedIcon] = useState<HabitIconType>(habitToEdit?.icon ?? 'book');
+  const [selectedColor, setSelectedColor] = useState(
+    habitToEdit
+      ? HabitColorPalettes.find((p) => p.color === habitToEdit.color) ?? HabitColorPalettes[0]
+      : HabitColorPalettes[0],
+  );
+  const [goalType, setGoalType] = useState<'Daily' | 'Weekly' | 'Monthly'>(
+    habitToEdit?.frequency.type === 'daily' ? 'Daily' : 'Weekly',
+  );
+  const [timesPerWeek, setTimesPerWeek] = useState(habitToEdit?.frequency.targetDaysPerWeek ?? 3);
   const [timesPerMonth, setTimesPerMonth] = useState(12);
   const [isIconPickerOpen, setIsIconPickerOpen] = useState(false);
   const [isNameFocused, setIsNameFocused] = useState(false);
   const [isDescFocused, setIsDescFocused] = useState(false);
-  const [reminderIndex, setReminderIndex] = useState(0);
+  const [reminderIndex, setReminderIndex] = useState(
+    habitToEdit?.reminderTime
+      ? Math.max(0, REMINDER_OPTIONS.findIndex((r) => r.value === habitToEdit.reminderTime))
+      : 0,
+  );
 
   // Formatted date e.g. "25 Oct 2026"
   const formattedStartDate = new Date().toLocaleDateString('en-GB', {
@@ -74,16 +94,29 @@ export function AddHabitModal({ visible, onClose, onSubmit }: AddHabitModalProps
       };
     }
 
-    onSubmit({
-      name: name.trim(),
-      description: description.trim() || undefined,
-      color: selectedColor.color,
-      tintColor: selectedColor.tint,
-      icon: selectedIcon,
-      frequency,
-      startDate: new Date().toISOString().split('T')[0],
-      reminderTime: REMINDER_OPTIONS[reminderIndex].value,
-    });
+    if (isEditing && habitToEdit && onUpdate) {
+      onUpdate({
+        id: habitToEdit.id,
+        name: name.trim(),
+        description: description.trim() || undefined,
+        color: selectedColor.color,
+        tintColor: selectedColor.tint,
+        icon: selectedIcon,
+        frequency,
+        reminderTime: REMINDER_OPTIONS[reminderIndex].value,
+      });
+    } else {
+      onSubmit({
+        name: name.trim(),
+        description: description.trim() || undefined,
+        color: selectedColor.color,
+        tintColor: selectedColor.tint,
+        icon: selectedIcon,
+        frequency,
+        startDate: new Date().toISOString().split('T')[0],
+        reminderTime: REMINDER_OPTIONS[reminderIndex].value,
+      });
+    }
 
     onClose();
   };
@@ -106,7 +139,7 @@ export function AddHabitModal({ visible, onClose, onSubmit }: AddHabitModalProps
               <CloseIcon size={20} color={ThemeColors.textPrimary} />
             </TouchableOpacity>
 
-            <Text style={styles.headerTitle}>New habit</Text>
+            <Text style={styles.headerTitle}>{isEditing ? 'Edit habit' : 'New habit'}</Text>
 
             <TouchableOpacity
               onPress={handleSave}

@@ -5,6 +5,7 @@ import { ToggleHabitDayUseCase } from '../use-cases/toggle-habit-day.use-case';
 import { CreateHabitUseCase } from '../use-cases/create-habit.use-case';
 import { ArchiveHabitUseCase } from '../use-cases/archive-habit.use-case';
 import { ReorderHabitsUseCase } from '../use-cases/reorder-habits.use-case';
+import { UpdateHabitUseCase } from '../use-cases/update-habit.use-case';
 
 class DependencyContainer {
   private static instance: DependencyContainer;
@@ -13,6 +14,7 @@ class DependencyContainer {
   public readonly getHabitsUseCase: GetHabitsUseCase;
   public readonly toggleHabitDayUseCase: ToggleHabitDayUseCase;
   public readonly createHabitUseCase: CreateHabitUseCase;
+  public readonly updateHabitUseCase: UpdateHabitUseCase;
   public readonly archiveHabitUseCase: ArchiveHabitUseCase;
   public readonly reorderHabitsUseCase: ReorderHabitsUseCase;
 
@@ -21,6 +23,7 @@ class DependencyContainer {
     this.getHabitsUseCase = new GetHabitsUseCase(this.habitRepository);
     this.toggleHabitDayUseCase = new ToggleHabitDayUseCase(this.habitRepository);
     this.createHabitUseCase = new CreateHabitUseCase(this.habitRepository);
+    this.updateHabitUseCase = new UpdateHabitUseCase(this.habitRepository);
     this.archiveHabitUseCase = new ArchiveHabitUseCase(this.habitRepository);
     this.reorderHabitsUseCase = new ReorderHabitsUseCase(this.habitRepository);
   }
