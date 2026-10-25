@@ -3,13 +3,15 @@ import { IHabitRepository } from '../domain/repositories/habit-repository.interf
 
 export interface UpdateHabitDTO {
   id: string;
-  name: string;
+  name?: string;
   description?: string;
-  icon: HabitIconType;
-  color: string;
-  tintColor: string;
-  frequency: HabitFrequency;
+  icon?: HabitIconType;
+  color?: string;
+  tintColor?: string;
+  frequency?: HabitFrequency;
   reminderTime?: string;
+  notes?: Record<string, string>;
+  completedDates?: Record<string, boolean>;
 }
 
 export class UpdateHabitUseCase {
@@ -23,16 +25,19 @@ export class UpdateHabitUseCase {
 
     const updated: Habit = {
       ...existing,
-      name: dto.name.trim(),
-      description: dto.description?.trim(),
-      icon: dto.icon,
-      color: dto.color,
-      tintColor: dto.tintColor,
-      frequency: dto.frequency,
-      reminderTime: dto.reminderTime,
+      name: dto.name !== undefined ? dto.name.trim() : existing.name,
+      description: dto.description !== undefined ? dto.description.trim() : existing.description,
+      icon: dto.icon !== undefined ? dto.icon : existing.icon,
+      color: dto.color !== undefined ? dto.color : existing.color,
+      tintColor: dto.tintColor !== undefined ? dto.tintColor : existing.tintColor,
+      frequency: dto.frequency !== undefined ? dto.frequency : existing.frequency,
+      reminderTime: dto.reminderTime !== undefined ? dto.reminderTime : existing.reminderTime,
+      notes: dto.notes !== undefined ? dto.notes : existing.notes,
+      completedDates: dto.completedDates !== undefined ? dto.completedDates : existing.completedDates,
     };
 
     await this.habitRepository.saveHabit(updated);
     return updated;
   }
 }
+

@@ -187,6 +187,41 @@ export function useHabitsViewModel() {
     [refreshData]
   );
 
+  const saveHabitNote = useCallback(
+    async (habitId: string, dateString: string, noteText: string) => {
+      // Optimistic update
+      setHabits((prev) =>
+        prev.map((h) => {
+          if (h.id !== habitId) return h;
+          const nextNotes = { ...(h.notes || {}) };
+          if (!noteText.trim()) {
+            delete nextNotes[dateString];
+          } else {
+            nextNotes[dateString] = noteText.trim();
+          }
+          return { ...h, notes: nextNotes };
+        })
+      );
+
+      try {
+        const habit = await container.habitRepository.getHabitById(habitId);
+        if (habit) {
+          const nextNotes = { ...(habit.notes || {}) };
+          if (!noteText.trim()) {
+            delete nextNotes[dateString];
+          } else {
+            nextNotes[dateString] = noteText.trim();
+          }
+          await container.habitRepository.saveHabit({ ...habit, notes: nextNotes });
+        }
+      } catch (error) {
+        console.error('Failed to save habit note:', error);
+        refreshData();
+      }
+    },
+    [refreshData]
+  );
+
   return {
     habits,
     archivedHabits,
@@ -196,6 +231,7 @@ export function useHabitsViewModel() {
     reorderHabits,
     toggleToday,
     toggleDate,
+    saveHabitNote,
     createHabit,
     updateHabit,
     archiveHabit,

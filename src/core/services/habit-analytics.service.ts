@@ -54,9 +54,37 @@ export interface MonthChartStats {
   lastMonthLabel: string;
 }
 
+export interface CalendarDayCell {
+  isBlank: boolean;
+  dayNumber: number;
+  dateStr: string;
+  isToday: boolean;
+  isFuture: boolean;
+  isDone: boolean;
+  hasNote: boolean;
+  noteText?: string;
+  ariaLabel: string;
+}
+
+export interface MonthCalendarData {
+  year: number;
+  month: number;
+  monthName: string;
+  cells: CalendarDayCell[];
+  completedCount: number;
+  daysElapsed: number;
+  percentage: number;
+  progressLabel: string;
+}
+
 const SHORT_MONTHS = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+const FULL_MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
 ];
 
 const WEEKDAY_SHORT_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -264,4 +292,104 @@ export class HabitAnalyticsService {
       lastMonthLabel: monthCounts[monthCounts.length - 1]?.label ?? '',
     };
   }
+
+  /**
+   * Computes full calendar grid and progress stats for a given year & month.
+   */
+  public static getMonthCalendarData(
+    habit: Habit,
+    year: number,
+    month: number,
+    today: Date = new Date()
+  ): MonthCalendarData {
+    const todayStr = formatToISODate(today);
+    const todayNormalized = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+
+    const firstDay = new Date(year, month, 1);
+    // Monday-first offset: Mon=0 .. Sun=6
+    const offset = (firstDay.getDay() + 6) % 7;
+    const totalDays = new Date(year, month + 1, 0).getDate();
+
+    // Determine total cells: round up to nearest multiple of 7 (35 or 42)
+    const totalCells = Math.ceil((offset + totalDays) / 7) * 7;
+
+    const cells: CalendarDayCell[] = [];
+    let completedCount = 0;
+
+    // Elapsed days in month
+    let daysElapsed = 0;
+    const isCurrentMonth = today.getFullYear() === year && today.getMonth() === month;
+    const isPastMonth =
+      year < today.getFullYear() || (year === today.getFullYear() && month < today.getMonth());
+
+    if (isCurrentMonth) {
+      daysElapsed = Math.min(today.getDate(), totalDays);
+    } else if (isPastMonth) {
+      daysElapsed = totalDays;
+    } else {
+      daysElapsed = 0;
+    }
+
+    for (let i = 0; i < totalCells; i++) {
+      const dayNum = i - offset + 1;
+      if (dayNum < 1 || dayNum > totalDays) {
+        cells.push({
+          isBlank: true,
+          dayNumber: 0,
+          dateStr: '',
+          isToday: false,
+          isFuture: false,
+          isDone: false,
+          hasNote: false,
+          ariaLabel: '',
+        });
+        continue;
+      }
+
+      const cellDate = new Date(year, month, dayNum);
+      const dateStr = formatToISODate(cellDate);
+      const isToday = dateStr === todayStr;
+      const isFuture = cellDate.getTime() > todayNormalized.getTime();
+      const isDone = !isFuture && Boolean(habit.completedDates[dateStr]);
+      const noteText = habit.notes ? habit.notes[dateStr] : undefined;
+      const hasNote = Boolean(noteText && noteText.trim().length > 0);
+
+      if (isDone && dayNum <= daysElapsed) {
+        completedCount += 1;
+      }
+
+      const dayName = WEEKDAY_FULL_NAMES[(cellDate.getDay() + 6) % 7];
+      const statusLabel = isFuture ? 'upcoming' : isDone ? 'done' : 'missed';
+      const ariaLabel = `${dayName} ${dayNum} ${FULL_MONTH_NAMES[month]}, ${statusLabel}${
+        hasNote ? ', has note' : ''
+      }`;
+
+      cells.push({
+        isBlank: false,
+        dayNumber: dayNum,
+        dateStr,
+        isToday,
+        isFuture,
+        isDone,
+        hasNote,
+        noteText,
+        ariaLabel,
+      });
+    }
+
+    const percentage = daysElapsed > 0 ? Math.round((completedCount / daysElapsed) * 100) : 0;
+    const progressLabel = `${completedCount} of ${daysElapsed} days so far`;
+
+    return {
+      year,
+      month,
+      monthName: FULL_MONTH_NAMES[month],
+      cells,
+      completedCount,
+      daysElapsed,
+      percentage,
+      progressLabel,
+    };
+  }
 }
+

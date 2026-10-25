@@ -82,6 +82,12 @@ export function getInitialSeedHabits(): Habit[] {
       icon: 'book',
       frequency: { type: 'daily' },
       completedDates: readDates,
+      notes: {
+        '2026-10-09': 'Finished chapter 2, great insights on habits.',
+        '2026-10-16': 'Read 25 pages today! Flow state was amazing.',
+        '2026-10-20': 'Started new chapter on cue-routine-reward loop.',
+        '2026-10-24': 'Reading outdoors in the evening. Quiet & peaceful.',
+      },
       createdAt: new Date(Date.now() - 120 * 86400000).toISOString(),
       isArchived: false,
     },

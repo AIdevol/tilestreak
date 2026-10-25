@@ -237,6 +237,20 @@ export function ChevronRightIcon({ size = 18, color = '#9A9EA8', strokeWidth = 2
   );
 }
 
+export function ChevronDownIcon({ size = 14, color = '#9A9EA8', strokeWidth = 2.4 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M6 9l6 6 6-6"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
 export function MinusIcon({ size = 18, color = '#F2F3F5', strokeWidth = 2.2 }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">

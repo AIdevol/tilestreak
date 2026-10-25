@@ -52,6 +52,10 @@ export function HabitDetailScreen({
   const thisWeekDays = useMemo(() => HabitAnalyticsService.getThisWeekDays(habit), [habit]);
   const weekdayBars = useMemo(() => HabitAnalyticsService.getWeekdayStats(habit), [habit]);
   const monthStats = useMemo(() => HabitAnalyticsService.getLast12MonthsStats(habit), [habit]);
+  const noteCount = useMemo(
+    () => Object.keys(habit.notes || {}).filter((k) => Boolean(habit.notes?.[k]?.trim())).length,
+    [habit.notes]
+  );
 
   const handleBack = () => {
     if (router.canGoBack()) {
@@ -78,21 +82,17 @@ export function HabitDetailScreen({
   };
 
   const handleOpenCalendar = () => {
-    Alert.alert(
-      'Calendar Overview',
-      `You can scroll the "Past year" grid above to view or toggle any day across all 52 weeks.`,
-      [{ text: 'Got it' }],
-    );
+    router.push({
+      pathname: '/habit/[id]/calendar',
+      params: { id: habit.id },
+    });
   };
 
   const handleOpenNotes = () => {
-    Alert.alert(
-      'Habit Notes',
-      habit.description
-        ? `Notes for ${habit.name}:\n"${habit.description}"`
-        : `No custom notes for ${habit.name}. Tap Edit to add notes.`,
-      [{ text: 'OK' }],
-    );
+    router.push({
+      pathname: '/habit/[id]/calendar',
+      params: { id: habit.id },
+    });
   };
 
   return (
@@ -349,10 +349,12 @@ export function HabitDetailScreen({
             <TouchableOpacity
               onPress={handleOpenNotes}
               accessibilityRole="button"
-              accessibilityLabel="Notes"
+              accessibilityLabel={`Notes, ${noteCount} entries`}
               style={styles.actionButton}>
               <NoteIcon size={20} color={ThemeColors.textPrimary} />
-              <Text style={styles.actionButtonText}>Notes</Text>
+              <Text style={styles.actionButtonText}>
+                {noteCount > 0 ? `Notes (${noteCount})` : 'Notes'}
+              </Text>
             </TouchableOpacity>
           </View>
         </ScrollView>

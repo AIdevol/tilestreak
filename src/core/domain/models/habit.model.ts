@@ -57,9 +57,11 @@ export interface Habit {
   icon: HabitIconType;
   frequency: HabitFrequency;
   completedDates: Record<string, boolean>; // 'YYYY-MM-DD': true
+  notes?: Record<string, string>; // 'YYYY-MM-DD': note text
   createdAt: string;
   startDate?: string;
   reminderTime?: string;
   isArchived?: boolean;
   order?: number;
 }
+
