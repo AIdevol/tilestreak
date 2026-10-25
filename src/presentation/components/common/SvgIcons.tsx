@@ -224,6 +224,21 @@ export function TrashIcon({ size = 20, color = '#FF5A5F', strokeWidth = 1.8 }: I
   );
 }
 
+export function InfoIcon({ size = 20, color = '#9A9EA8', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Circle cx="12" cy="12" r="9" stroke={color} strokeWidth={strokeWidth} />
+      <Path
+        d="M12 11v5M12 8h.01"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
 export function DragHandleIcon({ size = 22, color = '#C4C7CF', strokeWidth = 2 }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">

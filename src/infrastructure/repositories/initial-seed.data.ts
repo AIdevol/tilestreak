@@ -147,5 +147,63 @@ export function getInitialSeedHabits(): Habit[] {
       createdAt: new Date(Date.now() - 120 * 86400000).toISOString(),
       isArchived: false,
     },
+    // Archived Habits matching reference mockup
+    {
+      id: 'habit_evening_walk',
+      name: 'Evening walk',
+      color: '#8BC34A',
+      tintColor: 'rgba(139, 195, 74, 0.16)',
+      icon: 'moon',
+      frequency: { type: 'daily' },
+      completedDates: (() => {
+        const res: Record<string, boolean> = {};
+        const base = new Date('2026-09-03');
+        for (let i = 0; i < 96; i++) {
+          res[formatToISODate(addDays(base, -i))] = true;
+        }
+        return res;
+      })(),
+      createdAt: '2026-05-01T00:00:00.000Z',
+      archivedAt: '2026-09-03T00:00:00.000Z',
+      isArchived: true,
+    },
+    {
+      id: 'habit_journal',
+      name: 'Journal',
+      color: '#9C27B0',
+      tintColor: 'rgba(156, 39, 176, 0.22)',
+      icon: 'feather',
+      frequency: { type: 'daily' },
+      completedDates: (() => {
+        const res: Record<string, boolean> = {};
+        const base = new Date('2026-06-12');
+        for (let i = 0; i < 41; i++) {
+          res[formatToISODate(addDays(base, -i))] = true;
+        }
+        return res;
+      })(),
+      createdAt: '2026-03-01T00:00:00.000Z',
+      archivedAt: '2026-06-12T00:00:00.000Z',
+      isArchived: true,
+    },
+    {
+      id: 'habit_no_coffee',
+      name: 'No coffee after 2 PM',
+      color: '#FFC107',
+      tintColor: 'rgba(255, 193, 7, 0.16)',
+      icon: 'coffee',
+      frequency: { type: 'daily' },
+      completedDates: (() => {
+        const res: Record<string, boolean> = {};
+        const base = new Date('2026-01-20');
+        for (let i = 0; i < 63; i++) {
+          res[formatToISODate(addDays(base, -i))] = true;
+        }
+        return res;
+      })(),
+      createdAt: '2025-11-01T00:00:00.000Z',
+      archivedAt: '2026-01-20T00:00:00.000Z',
+      isArchived: true,
+    },
   ];
 }

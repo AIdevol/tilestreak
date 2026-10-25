@@ -71,6 +71,7 @@ export interface Habit {
   startDate?: string;
   reminderTime?: string;
   isArchived?: boolean;
+  archivedAt?: string;
   order?: number;
 }
 

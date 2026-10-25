@@ -20,7 +20,10 @@ export class AsyncStorageHabitRepository implements IHabitRepository {
         if (Array.isArray(parsed) && parsed.length > 0) {
           const initial = getInitialSeedHabits();
           const seedMap = new Map(initial.map((h) => [h.id, h]));
-          const merged = parsed.map((h) => {
+          const existingIds = new Set(parsed.map((h) => h.id));
+          const hasAnyArchived = parsed.some((h) => h.isArchived);
+
+          let merged = parsed.map((h) => {
             let updated = h;
             if (!updated.notes && seedMap.get(h.id)?.notes) {
               updated = { ...updated, notes: seedMap.get(h.id)?.notes };
@@ -30,6 +33,12 @@ export class AsyncStorageHabitRepository implements IHabitRepository {
             }
             return updated;
           });
+
+          if (!hasAnyArchived) {
+            const seedArchived = initial.filter((h) => h.isArchived && !existingIds.has(h.id));
+            merged = [...merged, ...seedArchived];
+          }
+
           this.inMemoryCache = merged;
           return [...this.inMemoryCache];
         }

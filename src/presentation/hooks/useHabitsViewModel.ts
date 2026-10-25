@@ -151,12 +151,28 @@ export function useHabitsViewModel() {
     [refreshData]
   );
 
+  const deleteHabit = useCallback(
+    async (habitId: string) => {
+      // Optimistic update
+      setHabits((prev) => prev.filter((h) => h.id !== habitId));
+      setArchivedHabits((prev) => prev.filter((h) => h.id !== habitId));
+
+      try {
+        await container.habitRepository.deleteHabit(habitId);
+      } catch (error) {
+        console.error('Failed to permanently delete habit:', error);
+        refreshData();
+      }
+    },
+    [refreshData]
+  );
+
   const resetDemoData = useCallback(async () => {
     try {
       const seed = getInitialSeedHabits();
       await container.habitRepository.saveHabits(seed);
       setHabits(seed.filter((h) => !h.isArchived));
-      setArchivedHabits([]);
+      setArchivedHabits(seed.filter((h) => h.isArchived));
     } catch (error) {
       console.error('Failed to reset demo habits:', error);
     }
@@ -257,6 +273,7 @@ export function useHabitsViewModel() {
     updateHabit,
     archiveHabit,
     restoreHabit,
+    deleteHabit,
     resetDemoData,
     clearAllHabits,
     refreshData,

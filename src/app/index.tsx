@@ -13,7 +13,6 @@ import { FloatingActionButton } from '../presentation/components/dashboard/Float
 import { HabitCard } from '../presentation/components/dashboard/HabitCard';
 import { ReorderHabitsView } from '../presentation/components/dashboard/ReorderHabitsView';
 import { AddHabitModal } from '../presentation/components/modals/AddHabitModal';
-import { ArchiveModal } from '../presentation/components/modals/ArchiveModal';
 import { SettingsModal } from '../presentation/components/modals/SettingsModal';
 import { useHabitsViewModel } from '../presentation/hooks/useHabitsViewModel';
 import { ThemeColors } from '../presentation/theme/colors';
@@ -21,7 +20,6 @@ import { ThemeColors } from '../presentation/theme/colors';
 export default function DashboardScreen() {
   const {
     habits,
-    archivedHabits,
     isLoading,
     isReorderMode,
     setIsReorderMode,
@@ -29,14 +27,11 @@ export default function DashboardScreen() {
     toggleToday,
     toggleDate,
     createHabit,
-    archiveHabit,
-    restoreHabit,
     resetDemoData,
     clearAllHabits,
   } = useHabitsViewModel();
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [isArchiveModalOpen, setIsArchiveModalOpen] = useState(false);
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
 
   return (
@@ -55,7 +50,7 @@ export default function DashboardScreen() {
           <>
             {/* Header */}
             <DashboardHeader
-              onOpenArchive={() => setIsArchiveModalOpen(true)}
+              onOpenArchive={() => router.push('/archive')}
               onOpenSettings={() => setIsSettingsModalOpen(true)}
             />
 
@@ -96,15 +91,6 @@ export default function DashboardScreen() {
               visible={isAddModalOpen}
               onClose={() => setIsAddModalOpen(false)}
               onSubmit={createHabit}
-            />
-
-            <ArchiveModal
-              visible={isArchiveModalOpen}
-              onClose={() => setIsArchiveModalOpen(false)}
-              archivedHabits={archivedHabits}
-              activeHabits={habits}
-              onRestoreHabit={restoreHabit}
-              onArchiveHabit={archiveHabit}
             />
 
             <SettingsModal

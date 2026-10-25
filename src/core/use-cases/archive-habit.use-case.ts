@@ -13,6 +13,7 @@ export class ArchiveHabitUseCase {
     const updatedHabit: Habit = {
       ...habit,
       isArchived: archive,
+      archivedAt: archive ? (habit.archivedAt || new Date().toISOString()) : undefined,
     };
 
     await this.habitRepository.saveHabit(updatedHabit);
