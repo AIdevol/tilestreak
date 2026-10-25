@@ -1,7 +1,6 @@
 import { router } from 'expo-router';
 import React, { useMemo, useRef, useState } from 'react';
 import {
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -66,19 +65,10 @@ export function HabitDetailScreen({
   };
 
   const handleReminderPress = () => {
-    if (habit.reminderTime) {
-      Alert.alert(
-        'Habit Reminder',
-        `Daily reminder is currently set for ${habit.reminderTime}.\nYou can change it by editing this habit.`,
-        [{ text: 'OK' }],
-      );
-    } else {
-      Alert.alert(
-        'Habit Reminder',
-        'No reminders set for this habit. Tap Edit to schedule a daily reminder.',
-        [{ text: 'OK' }],
-      );
-    }
+    router.push({
+      pathname: '/habit/[id]/reminders',
+      params: { id: habit.id },
+    });
   };
 
   const handleOpenCalendar = () => {

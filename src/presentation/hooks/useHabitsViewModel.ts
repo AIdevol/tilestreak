@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { container } from '../../core/di/container';
-import { Habit } from '../../core/domain/models/habit.model';
+import { Habit, HabitReminder } from '../../core/domain/models/habit.model';
 import { getTodayISODate } from '../../core/services/date.utils';
 import { CreateHabitDTO } from '../../core/use-cases/create-habit.use-case';
 import { UpdateHabitDTO } from '../../core/use-cases/update-habit.use-case';
@@ -222,6 +222,26 @@ export function useHabitsViewModel() {
     [refreshData]
   );
 
+  const updateHabitReminders = useCallback(
+    async (habitId: string, reminders: HabitReminder[]) => {
+      // Optimistic update
+      setHabits((prev) =>
+        prev.map((h) => (h.id === habitId ? { ...h, reminders } : h))
+      );
+
+      try {
+        const habit = await container.habitRepository.getHabitById(habitId);
+        if (habit) {
+          await container.habitRepository.saveHabit({ ...habit, reminders });
+        }
+      } catch (error) {
+        console.error('Failed to update habit reminders:', error);
+        refreshData();
+      }
+    },
+    [refreshData]
+  );
+
   return {
     habits,
     archivedHabits,
@@ -232,6 +252,7 @@ export function useHabitsViewModel() {
     toggleToday,
     toggleDate,
     saveHabitNote,
+    updateHabitReminders,
     createHabit,
     updateHabit,
     archiveHabit,

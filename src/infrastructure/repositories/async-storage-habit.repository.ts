@@ -21,10 +21,14 @@ export class AsyncStorageHabitRepository implements IHabitRepository {
           const initial = getInitialSeedHabits();
           const seedMap = new Map(initial.map((h) => [h.id, h]));
           const merged = parsed.map((h) => {
-            if (!h.notes && seedMap.get(h.id)?.notes) {
-              return { ...h, notes: seedMap.get(h.id)?.notes };
+            let updated = h;
+            if (!updated.notes && seedMap.get(h.id)?.notes) {
+              updated = { ...updated, notes: seedMap.get(h.id)?.notes };
             }
-            return h;
+            if ((!updated.reminders || updated.reminders.length === 0) && seedMap.get(h.id)?.reminders) {
+              updated = { ...updated, reminders: seedMap.get(h.id)?.reminders };
+            }
+            return updated;
           });
           this.inMemoryCache = merged;
           return [...this.inMemoryCache];

@@ -48,6 +48,14 @@ export interface HabitFrequency {
   targetDaysPerWeek?: number; // e.g. 3 for "3 per week"
 }
 
+export interface HabitReminder {
+  id: string;
+  time: string; // e.g. "7:30"
+  ampm: 'AM' | 'PM';
+  days: number[]; // 7 elements (Mon=0 .. Sun=6): 1 = on, 0 = off
+  enabled: boolean;
+}
+
 export interface Habit {
   id: string;
   name: string;
@@ -58,6 +66,7 @@ export interface Habit {
   frequency: HabitFrequency;
   completedDates: Record<string, boolean>; // 'YYYY-MM-DD': true
   notes?: Record<string, string>; // 'YYYY-MM-DD': note text
+  reminders?: HabitReminder[];
   createdAt: string;
   startDate?: string;
   reminderTime?: string;
