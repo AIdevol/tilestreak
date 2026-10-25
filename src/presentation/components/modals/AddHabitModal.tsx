@@ -19,23 +19,13 @@ import {
   PlusIcon,
   RenderHabitIcon,
 } from '../common/SvgIcons';
+import { IconPickerSheet } from './IconPickerSheet';
 
 interface AddHabitModalProps {
   visible: boolean;
   onClose: () => void;
   onSubmit: (dto: CreateHabitDTO) => void;
 }
-
-const AVAILABLE_ICONS: { icon: HabitIconType; label: string }[] = [
-  { icon: 'book', label: 'Reading' },
-  { icon: 'dumbbell', label: 'Workout' },
-  { icon: 'moon', label: 'Sleep/Meditation' },
-  { icon: 'water', label: 'Hydration' },
-  { icon: 'code', label: 'Coding' },
-  { icon: 'flame', label: 'Streak' },
-  { icon: 'heart', label: 'Health' },
-  { icon: 'zap', label: 'Energy' },
-];
 
 const REMINDER_OPTIONS = [
   { label: '1 reminder, 9:00 PM', value: '21:00' },
@@ -254,39 +244,6 @@ export function AddHabitModal({ visible, onClose, onSubmit }: AddHabitModalProps
               </View>
             </View>
 
-            {/* Inline Icon Drawer (when icon picker is expanded) */}
-            {isIconPickerOpen && (
-              <View style={styles.iconDrawer}>
-                <Text style={styles.drawerLabel}>CHOOSE ICON</Text>
-                <View style={styles.drawerIconsGrid}>
-                  {AVAILABLE_ICONS.map((item) => {
-                    const isSelected = selectedIcon === item.icon;
-                    return (
-                      <TouchableOpacity
-                        key={item.icon}
-                        onPress={() => {
-                          setSelectedIcon(item.icon);
-                          setIsIconPickerOpen(false);
-                        }}
-                        style={[
-                          styles.drawerIconBadge,
-                          isSelected && {
-                            borderColor: selectedColor.color,
-                            backgroundColor: selectedColor.tint,
-                          },
-                        ]}>
-                        <RenderHabitIcon
-                          icon={item.icon}
-                          size={24}
-                          color={isSelected ? selectedColor.color : ThemeColors.textPrimary}
-                        />
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </View>
-            )}
-
             {/* Goal / Frequency Segmented Control */}
             <View style={styles.goalSection}>
               <Text style={styles.fieldLabel}>Goal</Text>
@@ -386,6 +343,18 @@ export function AddHabitModal({ visible, onClose, onSubmit }: AddHabitModalProps
               </TouchableOpacity>
             </View>
           </ScrollView>
+
+          {/* Icon Picker Bottom Sheet Modal */}
+          {isIconPickerOpen && (
+            <IconPickerSheet
+              visible={isIconPickerOpen}
+              selectedIcon={selectedIcon}
+              accentColor={selectedColor.color}
+              accentTint={selectedColor.tint}
+              onSelectIcon={(icon) => setSelectedIcon(icon)}
+              onClose={() => setIsIconPickerOpen(false)}
+            />
+          )}
         </View>
       </SafeAreaView>
     </Modal>
@@ -566,36 +535,6 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-  },
-  iconDrawer: {
-    marginTop: 12,
-    backgroundColor: ThemeColors.cardBackground,
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#2F323A',
-  },
-  drawerLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: ThemeColors.textSecondary,
-    letterSpacing: 0.6,
-    marginBottom: 10,
-  },
-  drawerIconsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  drawerIconBadge: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: '#2F323A',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#121316',
   },
   goalSection: {
     marginTop: 16,

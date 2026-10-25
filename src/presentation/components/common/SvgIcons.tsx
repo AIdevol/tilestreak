@@ -1,4 +1,5 @@
 import React from 'react';
+import { Text } from 'react-native';
 import Svg, { Path, Rect, Circle } from 'react-native-svg';
 import { HabitIconType } from '../../../core/domain/models/habit.model';
 
@@ -249,6 +250,505 @@ export function ZapIcon({ size = 22, color = '#FFC107', strokeWidth = 1.8 }: Ico
   );
 }
 
+export function SearchIcon({ size = 18, color = '#9A9EA8', strokeWidth = 2 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Circle cx="11" cy="11" r="7" stroke={color} strokeWidth={strokeWidth} />
+      <Path d="M20 20l-4-4" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+export function StarIcon({ size = 22, color = '#E6E8EC', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+export function BellIcon({ size = 22, color = '#E6E8EC', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+export function SunIcon({ size = 22, color = '#E6E8EC', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Circle cx="12" cy="12" r="4" stroke={color} strokeWidth={strokeWidth} />
+      <Path
+        d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
+
+export function LeafIcon({ size = 22, color = '#E6E8EC', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M5 19c0-9 5-14 14-14 0 9-5 14-14 14z"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M5 19l7-7"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+export function CoffeeIcon({ size = 22, color = '#E6E8EC', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 11h2a2 2 0 0 1 0 4h-2"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+export function PencilIcon({ size = 22, color = '#E6E8EC', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+export function SmileIcon({ size = 22, color = '#E6E8EC', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Circle cx="12" cy="12" r="9" stroke={color} strokeWidth={strokeWidth} />
+      <Path
+        d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
+
+export function ClockIcon({ size = 22, color = '#E6E8EC', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Circle cx="12" cy="12" r="9" stroke={color} strokeWidth={strokeWidth} />
+      <Path
+        d="M12 7v5l3 2"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
+
+export function TargetIcon({ size = 22, color = '#E6E8EC', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Circle cx="12" cy="12" r="9" stroke={color} strokeWidth={strokeWidth} />
+      <Circle cx="12" cy="12" r="5" stroke={color} strokeWidth={strokeWidth} />
+      <Circle cx="12" cy="12" r="1" stroke={color} strokeWidth={strokeWidth} />
+    </Svg>
+  );
+}
+
+export function FlagIcon({ size = 22, color = '#E6E8EC', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M5 21V4M5 4h11l-2 4 2 4H5"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+export function CheckCircleIcon({ size = 22, color = '#E6E8EC', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Circle cx="12" cy="12" r="9" stroke={color} strokeWidth={strokeWidth} />
+      <Path
+        d="M8 12.5l3 3 5-6"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+export function CalendarIcon({ size = 22, color = '#E6E8EC', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Rect
+        x="3"
+        y="5"
+        width="18"
+        height="16"
+        rx="2"
+        stroke={color}
+        strokeWidth={strokeWidth}
+      />
+      <Path
+        d="M16 3v4M8 3v4M3 10h18"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
+
+export function LockIcon({ size = 22, color = '#E6E8EC', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Rect
+        x="5"
+        y="11"
+        width="14"
+        height="10"
+        rx="2"
+        stroke={color}
+        strokeWidth={strokeWidth}
+      />
+      <Path
+        d="M8 11V8a4 4 0 0 1 8 0v3"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
+
+export function MusicIcon({ size = 22, color = '#E6E8EC', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+export function CameraIcon({ size = 22, color = '#E6E8EC', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Circle cx="12" cy="13" r="4" stroke={color} strokeWidth={strokeWidth} />
+    </Svg>
+  );
+}
+
+export function TrophyIcon({ size = 22, color = '#E6E8EC', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M8 21h8M12 17v4M5 9H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h3m10 4h3a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3M7 4h10v7a5 5 0 0 1-10 0V4z"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+export function GlobeIcon({ size = 22, color = '#E6E8EC', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Circle cx="12" cy="12" r="10" stroke={color} strokeWidth={strokeWidth} />
+      <Path
+        d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+export function ShieldIcon({ size = 22, color = '#E6E8EC', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+export function MapPinIcon({ size = 22, color = '#E6E8EC', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Circle cx="12" cy="10" r="3" stroke={color} strokeWidth={strokeWidth} />
+    </Svg>
+  );
+}
+
+export function AppleIcon({ size = 22, color = '#E6E8EC', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M12 20.94c1.5 0 2.75-1.06 4-1.06 1.3 0 2.4.99 3.86 1.04 2.5.09 4.14-2.85 4.14-2.85s-2.5-1.44-2.5-4.3c0-2.4 1.95-3.5 2.05-3.57-1.12-1.63-2.87-1.84-3.48-1.89-1.5-.15-3.1 1-3.9 1-.84 0-2.07-.96-3.32-.93-1.67.03-3.23.98-4.1 2.5-1.74 3.03-.45 7.5 1.25 9.94.85 1.22 1.84 2.57 3.15 2.54z"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M12 2a3 3 0 0 0 3-3"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
+
+export function BriefcaseIcon({ size = 22, color = '#E6E8EC', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Rect
+        x="2"
+        y="7"
+        width="20"
+        height="14"
+        rx="2"
+        stroke={color}
+        strokeWidth={strokeWidth}
+      />
+      <Path
+        d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
+
+export function SparklesIcon({ size = 22, color = '#E6E8EC', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M12 3l1.9 4.8L19 9.8l-4.1 2.8L16 18l-4-3-4 3 1.1-5.4L5 9.8l5.1-2z"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+export function BikeIcon({ size = 22, color = '#E6E8EC', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Circle cx="5.5" cy="17.5" r="3.5" stroke={color} strokeWidth={strokeWidth} />
+      <Circle cx="18.5" cy="17.5" r="3.5" stroke={color} strokeWidth={strokeWidth} />
+      <Path
+        d="M15 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm-3 11.5l3.5-7H12l-2 3.5m-4.5 3.5l3.5-7"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+export function RunIcon({ size = 22, color = '#E6E8EC', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Circle cx="13" cy="4" r="2" stroke={color} strokeWidth={strokeWidth} />
+      <Path
+        d="M7 21l3-4 2-5-2-1-3 4m4-7l2 1.5 3-1.5M12 12l2 4 4 5"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+export function MedalIcon({ size = 22, color = '#E6E8EC', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Circle cx="12" cy="8" r="6" stroke={color} strokeWidth={strokeWidth} />
+      <Path
+        d="M15.5 14L18 22l-6-3.5L6 22l2.5-8"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+export function CompassIcon({ size = 22, color = '#E6E8EC', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Circle cx="12" cy="12" r="10" stroke={color} strokeWidth={strokeWidth} />
+      <Path
+        d="M16.24 7.76l-2.12 6.36-6.36 2.12 2.12-6.36 6.36-2.12z"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+export function GiftIcon({ size = 22, color = '#E6E8EC', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M20 12v10H4V12M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+export function EyeIcon({ size = 22, color = '#E6E8EC', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Circle cx="12" cy="12" r="3" stroke={color} strokeWidth={strokeWidth} />
+    </Svg>
+  );
+}
+
+export function HeadphonesIcon({ size = 22, color = '#E6E8EC', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M3 18v-6a9 9 0 0 1 18 0v6M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+export function BookmarkIcon({ size = 22, color = '#E6E8EC', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+export function FeatherIcon({ size = 22, color = '#E6E8EC', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5zM16 8L2 22M17.5 15H9"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+export function SlidersIcon({ size = 22, color = '#E6E8EC', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
+
 export function RenderHabitIcon({
   icon,
   size = 22,
@@ -267,14 +767,89 @@ export function RenderHabitIcon({
       return <MoonIcon size={size} color={color} />;
     case 'water':
       return <WaterIcon size={size} color={color} />;
-    case 'code':
-      return <CodeIcon size={size} color={color} />;
+    case 'star':
+      return <StarIcon size={size} color={color} />;
+    case 'bell':
+      return <BellIcon size={size} color={color} />;
     case 'heart':
       return <HeartIcon size={size} color={color} />;
+    case 'sun':
+      return <SunIcon size={size} color={color} />;
     case 'zap':
       return <ZapIcon size={size} color={color} />;
+    case 'leaf':
+      return <LeafIcon size={size} color={color} />;
+    case 'coffee':
+      return <CoffeeIcon size={size} color={color} />;
+    case 'pencil':
+      return <PencilIcon size={size} color={color} />;
+    case 'smile':
+      return <SmileIcon size={size} color={color} />;
+    case 'clock':
+      return <ClockIcon size={size} color={color} />;
+    case 'target':
+      return <TargetIcon size={size} color={color} />;
+    case 'flag':
+      return <FlagIcon size={size} color={color} />;
+    case 'checkCircle':
+      return <CheckCircleIcon size={size} color={color} />;
+    case 'calendar':
+      return <CalendarIcon size={size} color={color} />;
+    case 'lock':
+      return <LockIcon size={size} color={color} />;
+    case 'code':
+      return <CodeIcon size={size} color={color} />;
+    case 'music':
+      return <MusicIcon size={size} color={color} />;
+    case 'camera':
+      return <CameraIcon size={size} color={color} />;
+    case 'trophy':
+      return <TrophyIcon size={size} color={color} />;
+    case 'globe':
+      return <GlobeIcon size={size} color={color} />;
+    case 'shield':
+      return <ShieldIcon size={size} color={color} />;
+    case 'mapPin':
+      return <MapPinIcon size={size} color={color} />;
+    case 'apple':
+      return <AppleIcon size={size} color={color} />;
+    case 'briefcase':
+      return <BriefcaseIcon size={size} color={color} />;
+    case 'sparkles':
+      return <SparklesIcon size={size} color={color} />;
+    case 'bike':
+      return <BikeIcon size={size} color={color} />;
+    case 'run':
+      return <RunIcon size={size} color={color} />;
+    case 'medal':
+      return <MedalIcon size={size} color={color} />;
+    case 'compass':
+      return <CompassIcon size={size} color={color} />;
+    case 'gift':
+      return <GiftIcon size={size} color={color} />;
+    case 'eye':
+      return <EyeIcon size={size} color={color} />;
+    case 'headphones':
+      return <HeadphonesIcon size={size} color={color} />;
+    case 'bookmark':
+      return <BookmarkIcon size={size} color={color} />;
+    case 'feather':
+      return <FeatherIcon size={size} color={color} />;
+    case 'sliders':
+      return <SlidersIcon size={size} color={color} />;
     case 'flame':
-    default:
       return <FlameIcon size={size} color={color} />;
+    default:
+      // If it's an emoji or custom string, render with Text
+      return (
+        <Text
+          style={{
+            fontSize: size * 0.9,
+            textAlign: 'center',
+            lineHeight: size * 1.1,
+          }}>
+          {icon}
+        </Text>
+      );
   }
 }
