@@ -13,7 +13,6 @@ import { FloatingActionButton } from '../presentation/components/dashboard/Float
 import { HabitCard } from '../presentation/components/dashboard/HabitCard';
 import { ReorderHabitsView } from '../presentation/components/dashboard/ReorderHabitsView';
 import { AddHabitModal } from '../presentation/components/modals/AddHabitModal';
-import { SettingsModal } from '../presentation/components/modals/SettingsModal';
 import { useHabitsViewModel } from '../presentation/hooks/useHabitsViewModel';
 import { ThemeColors } from '../presentation/theme/colors';
 
@@ -27,12 +26,9 @@ export default function DashboardScreen() {
     toggleToday,
     toggleDate,
     createHabit,
-    resetDemoData,
-    clearAllHabits,
   } = useHabitsViewModel();
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -51,7 +47,7 @@ export default function DashboardScreen() {
             {/* Header */}
             <DashboardHeader
               onOpenArchive={() => router.push('/archive')}
-              onOpenSettings={() => setIsSettingsModalOpen(true)}
+              onOpenSettings={() => router.push('/settings')}
             />
 
             {/* Content Area: Loading vs Empty State vs Habits List */}
@@ -91,14 +87,6 @@ export default function DashboardScreen() {
               visible={isAddModalOpen}
               onClose={() => setIsAddModalOpen(false)}
               onSubmit={createHabit}
-            />
-
-            <SettingsModal
-              visible={isSettingsModalOpen}
-              onClose={() => setIsSettingsModalOpen(false)}
-              onResetDemoData={resetDemoData}
-              onClearAllHabits={clearAllHabits}
-              onOpenReorder={() => setIsReorderMode(true)}
             />
           </>
         )}
