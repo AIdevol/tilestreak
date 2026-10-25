@@ -1,13 +1,9 @@
 import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import {
-  Modal,
-  Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -27,8 +23,8 @@ import {
   ChevronRightIcon,
   NoteIcon,
 } from '../components/common/SvgIcons';
+import { DayNoteSheet } from '../components/modals/DayNoteSheet';
 import { useHabitsViewModel } from '../hooks/useHabitsViewModel';
-
 
 interface HabitCalendarScreenProps {
   habitId: string;
@@ -53,13 +49,11 @@ export function HabitCalendarScreen({ habitId }: HabitCalendarScreenProps) {
 
   // Selected Day State (defaults to today or latest note day)
   const [selectedDateStr, setSelectedDateStr] = useState<string>(() => {
-    // If today is in current month, default to today
     return todayStr;
   });
 
-  // Note Modal State
+  // Note Sheet State
   const [isNoteModalVisible, setIsNoteModalVisible] = useState<boolean>(false);
-  const [editingNoteText, setEditingNoteText] = useState<string>('');
 
   // Month navigation handlers
   const handlePrevMonth = () => {
@@ -149,17 +143,18 @@ export function HabitCalendarScreen({ habitId }: HabitCalendarScreenProps) {
     toggleDate(habit.id, selectedDateStr);
   };
 
-  // Open note modal
+  // Open note sheet
   const handleOpenNoteModal = () => {
-    if (!selectedDayInfo) return;
-    setEditingNoteText(selectedDayInfo.note || '');
     setIsNoteModalVisible(true);
   };
 
   // Save note
-  const handleSaveNote = async () => {
+  const handleSaveNote = async (text: string, shouldMarkDone?: boolean) => {
     if (!habit || !selectedDateStr) return;
-    await saveHabitNote(habit.id, selectedDateStr, editingNoteText);
+    await saveHabitNote(habit.id, selectedDateStr, text);
+    if (shouldMarkDone && !habit.completedDates[selectedDateStr]) {
+      toggleDate(habit.id, selectedDateStr);
+    }
     setIsNoteModalVisible(false);
   };
 
@@ -458,69 +453,18 @@ export function HabitCalendarScreen({ habitId }: HabitCalendarScreenProps) {
         )}
       </ScrollView>
 
-      {/* Note Editor Modal */}
-      <Modal
+      {/* Day Note Bottom Sheet */}
+      <DayNoteSheet
         visible={isNoteModalVisible}
-        transparent={true}
-        animationType="fade"
-        onRequestClose={() => setIsNoteModalVisible(false)}>
-        <Pressable
-          style={styles.modalOverlay}
-          onPress={() => setIsNoteModalVisible(false)}>
-          <Pressable
-            style={styles.modalContent}
-            onPress={(e) => e.stopPropagation()}>
-            <Text style={styles.modalTitle}>
-              {selectedDayInfo?.hasNote ? 'Edit note' : 'Add note'}
-            </Text>
-            <Text style={styles.modalDateSubtitle}>
-              {selectedDayInfo?.formattedTitle}
-            </Text>
-
-            <TextInput
-              style={styles.noteInput}
-              value={editingNoteText}
-              onChangeText={setEditingNoteText}
-              placeholder="Write a reflection or log for this day..."
-              placeholderTextColor="#7A7E89"
-              multiline={true}
-              numberOfLines={4}
-              textAlignVertical="top"
-              autoFocus={true}
-            />
-
-            <View style={styles.modalButtonRow}>
-              {selectedDayInfo?.hasNote && (
-                <TouchableOpacity
-                  style={styles.modalDeleteButton}
-                  onPress={handleDeleteNote}
-                  activeOpacity={0.7}>
-                  <Text style={styles.modalDeleteText}>Delete</Text>
-                </TouchableOpacity>
-              )}
-
-              <View style={styles.modalActionsRight}>
-                <TouchableOpacity
-                  style={styles.modalCancelButton}
-                  onPress={() => setIsNoteModalVisible(false)}
-                  activeOpacity={0.7}>
-                  <Text style={styles.modalCancelText}>Cancel</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[
-                    styles.modalSaveButton,
-                    { backgroundColor: habitColor },
-                  ]}
-                  onPress={handleSaveNote}
-                  activeOpacity={0.8}>
-                  <Text style={styles.modalSaveText}>Save</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
+        dateStr={selectedDateStr}
+        formattedDate={selectedDayInfo?.formattedTitle || ''}
+        initialNote={selectedDayInfo?.note || ''}
+        habitColor={habitColor}
+        isDone={selectedDayInfo?.isDone || false}
+        onClose={() => setIsNoteModalVisible(false)}
+        onSave={handleSaveNote}
+        onDelete={handleDeleteNote}
+      />
     </SafeAreaView>
   );
 }
@@ -816,98 +760,5 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     color: '#C4C7CF',
   },
-
-  /* Note Modal */
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.75)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  modalContent: {
-    width: '100%',
-    maxWidth: 380,
-    backgroundColor: '#1A1C21',
-    borderRadius: 16,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: '#2A2D34',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.4,
-        shadowRadius: 16,
-      },
-      android: {
-        elevation: 8,
-      },
-    }),
-  },
-  modalTitle: {
-    fontSize: 17,
-    fontWeight: '600',
-    color: '#F2F3F5',
-  },
-  modalDateSubtitle: {
-    fontSize: 13,
-    color: '#9A9EA8',
-    marginTop: 2,
-    marginBottom: 14,
-  },
-  noteInput: {
-    minHeight: 100,
-    maxHeight: 180,
-    backgroundColor: '#2A2D34',
-    borderRadius: 12,
-    padding: 12,
-    color: '#F2F3F5',
-    fontSize: 14,
-    lineHeight: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-  },
-  modalButtonRow: {
-    marginTop: 16,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  modalDeleteButton: {
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-  },
-  modalDeleteText: {
-    color: '#FF5252',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  modalActionsRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginLeft: 'auto',
-  },
-  modalCancelButton: {
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: 10,
-    backgroundColor: '#2A2D34',
-  },
-  modalCancelText: {
-    color: '#C4C7CF',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  modalSaveButton: {
-    paddingVertical: 10,
-    paddingHorizontal: 18,
-    borderRadius: 10,
-  },
-  modalSaveText: {
-    color: '#0E0F12',
-    fontSize: 14,
-    fontWeight: '600',
-  },
 });
+
