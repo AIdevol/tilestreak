@@ -194,6 +194,61 @@ export function DragHandleIcon({ size = 22, color = '#C4C7CF', strokeWidth = 2 }
   );
 }
 
+export function ChevronRightIcon({ size = 18, color = '#9A9EA8', strokeWidth = 2 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M9 5l7 7-7 7"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+export function MinusIcon({ size = 18, color = '#F2F3F5', strokeWidth = 2.2 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M5 12h14"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
+
+export function HeartIcon({ size = 22, color = '#E91E63', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+export function ZapIcon({ size = 22, color = '#FFC107', strokeWidth = 1.8 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
 export function RenderHabitIcon({
   icon,
   size = 22,
@@ -214,6 +269,10 @@ export function RenderHabitIcon({
       return <WaterIcon size={size} color={color} />;
     case 'code':
       return <CodeIcon size={size} color={color} />;
+    case 'heart':
+      return <HeartIcon size={size} color={color} />;
+    case 'zap':
+      return <ZapIcon size={size} color={color} />;
     case 'flame':
     default:
       return <FlameIcon size={size} color={color} />;

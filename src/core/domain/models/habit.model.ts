@@ -18,12 +18,15 @@ export interface HabitFrequency {
 export interface Habit {
   id: string;
   name: string;
+  description?: string;
   color: string;
   tintColor: string;
   icon: HabitIconType;
   frequency: HabitFrequency;
   completedDates: Record<string, boolean>; // 'YYYY-MM-DD': true
   createdAt: string;
+  startDate?: string;
+  reminderTime?: string;
   isArchived?: boolean;
   order?: number;
 }

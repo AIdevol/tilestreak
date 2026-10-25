@@ -7,10 +7,13 @@ import { IHabitRepository } from '../domain/repositories/habit-repository.interf
 
 export interface CreateHabitDTO {
   name: string;
+  description?: string;
   color: string;
   tintColor: string;
   icon: HabitIconType;
   frequency: HabitFrequency;
+  startDate?: string;
+  reminderTime?: string;
 }
 
 export class CreateHabitUseCase {
@@ -21,12 +24,15 @@ export class CreateHabitUseCase {
     const newHabit: Habit = {
       id,
       name: dto.name.trim(),
+      description: dto.description?.trim() || undefined,
       color: dto.color,
       tintColor: dto.tintColor,
       icon: dto.icon,
       frequency: dto.frequency,
       completedDates: {},
       createdAt: new Date().toISOString(),
+      startDate: dto.startDate || new Date().toISOString().split('T')[0],
+      reminderTime: dto.reminderTime,
       isArchived: false,
     };
 
