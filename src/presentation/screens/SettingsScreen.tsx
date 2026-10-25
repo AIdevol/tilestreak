@@ -112,8 +112,6 @@ export function SettingsScreen() {
     toggleHaptics,
     setWeekStartsOn,
     setTheme,
-    toggleDailyCheckIn,
-    setDailyCheckInTime,
     toggleNotifications,
     setIsPro,
   } = useSettingsViewModel();
@@ -176,38 +174,7 @@ export function SettingsScreen() {
   };
 
   const handleDailyCheckIn = () => {
-    Alert.alert(
-      'Daily Check-in',
-      `Current schedule: ${settings.dailyCheckInEnabled ? `Active at ${settings.dailyCheckInTime}` : 'Disabled'}`,
-      [
-        {
-          text: settings.dailyCheckInEnabled ? 'Turn Off' : 'Turn On',
-          onPress: () => toggleDailyCheckIn(),
-        },
-        {
-          text: 'Set to 8:00 PM',
-          onPress: () => {
-            setDailyCheckInTime('8:00 PM');
-            if (!settings.dailyCheckInEnabled) toggleDailyCheckIn();
-          },
-        },
-        {
-          text: 'Set to 9:00 PM',
-          onPress: () => {
-            setDailyCheckInTime('9:00 PM');
-            if (!settings.dailyCheckInEnabled) toggleDailyCheckIn();
-          },
-        },
-        {
-          text: 'Set to 10:00 PM',
-          onPress: () => {
-            setDailyCheckInTime('10:00 PM');
-            if (!settings.dailyCheckInEnabled) toggleDailyCheckIn();
-          },
-        },
-        { text: 'Cancel', style: 'cancel' },
-      ],
-    );
+    router.push('/checkin');
   };
 
   const handleNotifications = () => {
