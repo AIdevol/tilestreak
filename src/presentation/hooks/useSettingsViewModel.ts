@@ -2,10 +2,15 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   AppThemeOption,
   DEFAULT_USER_SETTINGS,
+  ReminderTuneOption,
+  ReminderVibrationOption,
+  SupportedLanguage,
   UserSettings,
   WeekStartDay,
 } from '../../core/domain/models/settings.model';
 import { settingsRepository } from '../../infrastructure/repositories/async-storage-settings.repository';
+import { ensurePermission, rescheduleAll } from '../../services/notifications';
+import { useStore } from '../../store/useStore';
 
 export function useSettingsViewModel() {
   const [settings, setSettings] = useState<UserSettings>(DEFAULT_USER_SETTINGS);
@@ -19,8 +24,16 @@ export function useSettingsViewModel() {
         setIsLoading(false);
       }
     });
+
+    const unsubscribe = settingsRepository.subscribe((updated) => {
+      if (mounted) {
+        setSettings(updated);
+      }
+    });
+
     return () => {
       mounted = false;
+      unsubscribe();
     };
   }, []);
 
@@ -32,6 +45,10 @@ export function useSettingsViewModel() {
   const toggleHaptics = useCallback(() => {
     updateSettings({ haptics: !settings.haptics });
   }, [settings.haptics, updateSettings]);
+
+  const toggleTileSound = useCallback(() => {
+    updateSettings({ tileSound: !settings.tileSound });
+  }, [settings.tileSound, updateSettings]);
 
   const setWeekStartsOn = useCallback(
     (weekStartsOn: WeekStartDay) => {
@@ -47,26 +64,79 @@ export function useSettingsViewModel() {
     [updateSettings],
   );
 
-  const toggleDailyCheckIn = useCallback(() => {
-    updateSettings({ dailyCheckInEnabled: !settings.dailyCheckInEnabled });
-  }, [settings.dailyCheckInEnabled, updateSettings]);
-
-  const setDailyCheckInTime = useCallback(
-    (dailyCheckInTime: string) => {
-      updateSettings({ dailyCheckInTime });
+  const setLanguage = useCallback(
+    (language: SupportedLanguage) => {
+      updateSettings({ language });
     },
     [updateSettings],
   );
 
-  const toggleNotifications = useCallback(() => {
-    updateSettings({ notificationsAllowed: !settings.notificationsAllowed });
+  const toggleDailyCheckIn = useCallback(async () => {
+    const nextVal = !settings.dailyCheckInEnabled;
+    await updateSettings({ dailyCheckInEnabled: nextVal });
+    useStore.getState().setSetting('checkInEnabled', nextVal);
+    if (nextVal) {
+      await ensurePermission();
+    }
+    rescheduleAll().catch(() => {});
+  }, [settings.dailyCheckInEnabled, updateSettings]);
+
+  const setDailyCheckInTime = useCallback(
+    async (dailyCheckInTime: string) => {
+      await updateSettings({ dailyCheckInTime });
+      useStore.getState().setSetting('checkInTime', dailyCheckInTime);
+      rescheduleAll().catch(() => {});
+    },
+    [updateSettings],
+  );
+
+  const toggleNotifications = useCallback(async () => {
+    const nextVal = !settings.notificationsAllowed;
+    await updateSettings({ notificationsAllowed: nextVal });
+    if (nextVal) {
+      await ensurePermission();
+    }
+    rescheduleAll().catch(() => {});
   }, [settings.notificationsAllowed, updateSettings]);
 
   const setIsPro = useCallback(
     (isPro: boolean) => {
       updateSettings({ isPro });
+      useStore.getState().setSetting('pro', isPro);
     },
     [updateSettings],
+  );
+
+  const setReminderSound = useCallback(
+    async (reminderSound: boolean) => {
+      await updateSettings({ reminderSound });
+      rescheduleAll().catch(() => {});
+    },
+    [updateSettings]
+  );
+
+  const setReminderTune = useCallback(
+    async (reminderTune: ReminderTuneOption) => {
+      await updateSettings({ reminderTune });
+      rescheduleAll().catch(() => {});
+    },
+    [updateSettings]
+  );
+
+  const setReminderVibration = useCallback(
+    async (reminderVibration: boolean) => {
+      await updateSettings({ reminderVibration });
+      rescheduleAll().catch(() => {});
+    },
+    [updateSettings]
+  );
+
+  const setReminderVibrationPattern = useCallback(
+    async (reminderVibrationPattern: ReminderVibrationOption) => {
+      await updateSettings({ reminderVibrationPattern });
+      rescheduleAll().catch(() => {});
+    },
+    [updateSettings]
   );
 
   return {
@@ -74,11 +144,17 @@ export function useSettingsViewModel() {
     isLoading,
     updateSettings,
     toggleHaptics,
+    toggleTileSound,
     setWeekStartsOn,
     setTheme,
+    setLanguage,
     toggleDailyCheckIn,
     setDailyCheckInTime,
     toggleNotifications,
     setIsPro,
+    setReminderSound,
+    setReminderTune,
+    setReminderVibration,
+    setReminderVibrationPattern,
   };
 }

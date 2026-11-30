@@ -25,6 +25,7 @@ import {
 } from '../components/common/SvgIcons';
 import { DayNoteSheet } from '../components/modals/DayNoteSheet';
 import { useHabitsViewModel } from '../hooks/useHabitsViewModel';
+import { useThemeColors } from '../theme/ThemeContext';
 
 interface HabitCalendarScreenProps {
   habitId: string;
@@ -33,6 +34,7 @@ interface HabitCalendarScreenProps {
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export function HabitCalendarScreen({ habitId }: HabitCalendarScreenProps) {
+  const colors = useThemeColors();
   const { habits, toggleDate, saveHabitNote } = useHabitsViewModel();
 
   const habit = useMemo(
@@ -184,38 +186,38 @@ export function HabitCalendarScreen({ habitId }: HabitCalendarScreenProps) {
   const habitColor = habit.color || '#4CAF50';
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
       <ScrollView
-        style={styles.scrollContainer}
+        style={[styles.scrollContainer, { backgroundColor: colors.background }]}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}>
         {/* Top Header Bar */}
         <View style={styles.header}>
           <TouchableOpacity
-            style={styles.backButton}
+            style={[styles.backButton, { backgroundColor: colors.buttonBackground }]}
             onPress={() => router.back()}
             activeOpacity={0.7}
             accessibilityLabel="Back">
-            <ChevronLeftIcon size={22} color="#F2F3F5" />
+            <ChevronLeftIcon size={22} color={colors.textPrimary} />
           </TouchableOpacity>
           <View style={styles.headerTitleGroup}>
-            <Text style={styles.headerSubtitle}>Calendar</Text>
-            <Text style={styles.headerTitle} numberOfLines={1}>
+            <Text style={[styles.headerSubtitle, { color: colors.textSecondary }]}>Calendar</Text>
+            <Text style={[styles.headerTitle, { color: colors.textPrimary }]} numberOfLines={1}>
               {habit.name}
             </Text>
           </View>
         </View>
 
         {/* Month Calendar Card */}
-        <View style={styles.calendarCard}>
+        <View style={[styles.calendarCard, { backgroundColor: colors.cardBackground, borderColor: colors.borderSubtle, borderWidth: 1 }]}>
           {/* Month Selector Row */}
           <View style={styles.monthHeader}>
             <TouchableOpacity
-              style={styles.monthNavButton}
+              style={[styles.monthNavButton, { backgroundColor: colors.buttonBackground }]}
               onPress={handlePrevMonth}
               activeOpacity={0.7}
               accessibilityLabel="Previous month">
-              <ChevronLeftIcon size={20} color="#F2F3F5" />
+              <ChevronLeftIcon size={20} color={colors.textPrimary} />
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -226,15 +228,16 @@ export function HabitCalendarScreen({ habitId }: HabitCalendarScreenProps) {
                 setCurrentYear(today.getFullYear());
                 setCurrentMonth(today.getMonth());
               }}>
-              <Text style={styles.monthTitleText}>
+              <Text style={[styles.monthTitleText, { color: colors.textPrimary }]}>
                 {calendarData.monthName} {calendarData.year}
               </Text>
-              <ChevronDownIcon size={14} color="#9A9EA8" />
+              <ChevronDownIcon size={14} color={colors.textSecondary} />
             </TouchableOpacity>
 
             <TouchableOpacity
               style={[
                 styles.monthNavButton,
+                { backgroundColor: colors.buttonBackground },
                 isNextDisabled && styles.monthNavButtonDisabled,
               ]}
               onPress={handleNextMonth}
@@ -243,7 +246,7 @@ export function HabitCalendarScreen({ habitId }: HabitCalendarScreenProps) {
               accessibilityLabel="Next month">
               <ChevronRightIcon
                 size={20}
-                color={isNextDisabled ? '#7A7E89' : '#F2F3F5'}
+                color={isNextDisabled ? colors.textMuted : colors.textPrimary}
               />
             </TouchableOpacity>
           </View>
@@ -252,7 +255,7 @@ export function HabitCalendarScreen({ habitId }: HabitCalendarScreenProps) {
           <View style={styles.weekdayRow}>
             {WEEKDAYS.map((day) => (
               <View key={day} style={styles.weekdayCol}>
-                <Text style={styles.weekdayText}>{day}</Text>
+                <Text style={[styles.weekdayText, { color: colors.textSecondary }]}>{day}</Text>
               </View>
             ))}
           </View>
@@ -272,8 +275,8 @@ export function HabitCalendarScreen({ habitId }: HabitCalendarScreenProps) {
 
               // Cell styles
               let cellBg = 'transparent';
-              let cellFg = '#E6E8EC';
-              let cellBorderColor = '#626672';
+              let cellFg = colors.textPrimary;
+              let cellBorderColor = colors.borderInactive;
               let cellBorderWidth = 1.5;
 
               if (cell.isDone) {
@@ -281,18 +284,18 @@ export function HabitCalendarScreen({ habitId }: HabitCalendarScreenProps) {
                 cellFg = '#0E0F12';
                 cellBorderWidth = 0;
               } else if (cell.isFuture) {
-                cellFg = '#7A7E89';
+                cellFg = colors.textMuted;
                 cellBorderColor = 'transparent';
               }
 
               // Selected day ring styling
               const selectedBorderWidth = isSelected ? 2.5 : cellBorderWidth;
               const selectedBorderColor = isSelected
-                ? '#FFFFFF'
+                ? colors.textPrimary
                 : cellBorderColor;
 
               // Note dot color
-              const dotColor = cell.isDone ? '#0E0F12' : '#F2F3F5';
+              const dotColor = cell.isDone ? '#0E0F12' : colors.textPrimary;
 
               return (
                 <View
@@ -360,16 +363,16 @@ export function HabitCalendarScreen({ habitId }: HabitCalendarScreenProps) {
         </View>
 
         {/* Monthly Progress Card */}
-        <View style={styles.progressCard}>
+        <View style={[styles.progressCard, { backgroundColor: colors.cardBackground, borderColor: colors.borderSubtle, borderWidth: 1 }]}>
           <View style={styles.progressHeader}>
-            <Text style={styles.progressTitle}>
+            <Text style={[styles.progressTitle, { color: colors.textPrimary }]}>
               {calendarData.progressLabel}
             </Text>
             <Text style={[styles.progressPercentage, { color: habitColor }]}>
               {calendarData.percentage}%
             </Text>
           </View>
-          <View style={styles.progressBarTrack}>
+          <View style={[styles.progressBarTrack, { backgroundColor: colors.buttonBackground }]}>
             <View
               style={[
                 styles.progressBarFill,
@@ -384,11 +387,11 @@ export function HabitCalendarScreen({ habitId }: HabitCalendarScreenProps) {
 
         {/* Selected Day Editor Card */}
         {selectedDayInfo && (
-          <View style={styles.editorCard}>
+          <View style={[styles.editorCard, { backgroundColor: colors.cardBackground, borderColor: colors.borderSubtle, borderWidth: 1 }]}>
             <View style={styles.editorHeader}>
               <View>
-                <Text style={styles.editorSubtitle}>Selected day</Text>
-                <Text style={styles.editorTitle}>
+                <Text style={[styles.editorSubtitle, { color: colors.textSecondary }]}>Selected day</Text>
+                <Text style={[styles.editorTitle, { color: colors.textPrimary }]}>
                   {selectedDayInfo.formattedTitle}
                 </Text>
               </View>
@@ -410,25 +413,25 @@ export function HabitCalendarScreen({ habitId }: HabitCalendarScreenProps) {
             {/* Action Buttons: Edit note & Mark done/not done */}
             <View style={styles.actionRow}>
               <TouchableOpacity
-                style={styles.actionButton}
+                style={[styles.actionButton, { backgroundColor: colors.buttonBackground }]}
                 onPress={handleOpenNoteModal}
                 activeOpacity={0.7}
                 accessibilityLabel={
                   selectedDayInfo.hasNote ? 'Edit note' : 'Add note'
                 }>
-                <Text style={styles.actionButtonText}>
+                <Text style={[styles.actionButtonText, { color: colors.textPrimary }]}>
                   {selectedDayInfo.hasNote ? 'Edit note' : 'Add note'}
                 </Text>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={styles.actionButton}
+                style={[styles.actionButton, { backgroundColor: colors.buttonBackground }]}
                 onPress={handleToggleSelectedDay}
                 activeOpacity={0.7}
                 accessibilityLabel={
                   selectedDayInfo.isDone ? 'Mark not done' : 'Mark done'
                 }>
-                <Text style={styles.actionButtonText}>
+                <Text style={[styles.actionButtonText, { color: colors.textPrimary }]}>
                   {selectedDayInfo.isDone ? 'Mark not done' : 'Mark done'}
                 </Text>
               </TouchableOpacity>
@@ -437,14 +440,14 @@ export function HabitCalendarScreen({ habitId }: HabitCalendarScreenProps) {
             {/* Note Preview Box (if note exists) */}
             {selectedDayInfo.hasNote && selectedDayInfo.note && (
               <TouchableOpacity
-                style={styles.notePreviewBox}
+                style={[styles.notePreviewBox, { backgroundColor: colors.buttonBackground }]}
                 onPress={handleOpenNoteModal}
                 activeOpacity={0.8}>
                 <View style={styles.notePreviewHeader}>
-                  <NoteIcon size={14} color="#9A9EA8" />
-                  <Text style={styles.notePreviewLabel}>Day Note</Text>
+                  <NoteIcon size={14} color={colors.textSecondary} />
+                  <Text style={[styles.notePreviewLabel, { color: colors.textSecondary }]}>Day Note</Text>
                 </View>
-                <Text style={styles.notePreviewText} numberOfLines={3}>
+                <Text style={[styles.notePreviewText, { color: colors.textPrimary }]} numberOfLines={3}>
                   {selectedDayInfo.note}
                 </Text>
               </TouchableOpacity>

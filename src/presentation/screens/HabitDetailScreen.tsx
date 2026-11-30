@@ -21,12 +21,18 @@ import {
   CalendarIcon,
   CheckmarkIcon,
   ChevronLeftIcon,
+  ClockIcon,
   NoteIcon,
+  PdfExportIcon,
   PencilIcon,
   RenderHabitIcon,
 } from '../components/common/SvgIcons';
 import { AddHabitModal } from '../components/modals/AddHabitModal';
+import { useSettingsViewModel } from '../hooks/useSettingsViewModel';
 import { ThemeColors } from '../theme/colors';
+import { useThemeColors } from '../theme/ThemeContext';
+import { exportHabitPdf } from '../../services/pdfExportService';
+import { hapticsService } from '../../services/haptics';
 
 interface HabitDetailScreenProps {
   habit: Habit;
@@ -42,8 +48,11 @@ export function HabitDetailScreen({
   onUpdateHabit,
 }: HabitDetailScreenProps) {
   const insets = useSafeAreaInsets();
+  const colors = useThemeColors();
+  const { settings } = useSettingsViewModel();
   const pastYearScrollRef = useRef<React.ElementRef<typeof ScrollView>>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
 
   // Compute analytics
   const stats = useMemo(() => HabitAnalyticsService.calculateDetailedStats(habit), [habit]);
@@ -85,20 +94,32 @@ export function HabitDetailScreen({
     });
   };
 
+  const handleExportPdf = async () => {
+    hapticsService.light();
+    setIsExporting(true);
+    try {
+      await exportHabitPdf(habit);
+    } catch (e) {
+      console.error('PDF export failed:', e);
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <View style={styles.container}>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
         {/* Top Header (44px) */}
         <View style={styles.header}>
           <TouchableOpacity
             onPress={handleBack}
             accessibilityRole="button"
             accessibilityLabel="Back"
-            style={styles.headerCircleButton}>
-            <ChevronLeftIcon size={22} color={ThemeColors.textPrimary} />
+            style={[styles.headerCircleButton, { backgroundColor: colors.buttonBackground }]}>
+            <ChevronLeftIcon size={22} color={colors.textPrimary} />
           </TouchableOpacity>
 
-          <Text style={styles.headerTitle} numberOfLines={1}>
+          <Text style={[styles.headerTitle, { color: colors.textPrimary }]} numberOfLines={1}>
             {habit.name}
           </Text>
 
@@ -106,16 +127,16 @@ export function HabitDetailScreen({
             onPress={handleReminderPress}
             accessibilityRole="button"
             accessibilityLabel="Reminders"
-            style={styles.headerCircleButton}>
-            <BellIcon size={20} color={ThemeColors.textPrimary} />
+            style={[styles.headerCircleButton, { backgroundColor: colors.buttonBackground }]}>
+            <BellIcon size={20} color={colors.textPrimary} />
           </TouchableOpacity>
 
           <TouchableOpacity
             onPress={() => setIsEditModalOpen(true)}
             accessibilityRole="button"
             accessibilityLabel="Edit habit"
-            style={styles.headerCircleButton}>
-            <PencilIcon size={20} color={ThemeColors.textPrimary} />
+            style={[styles.headerCircleButton, { backgroundColor: colors.buttonBackground }]}>
+            <PencilIcon size={20} color={colors.textPrimary} />
           </TouchableOpacity>
         </View>
 
@@ -133,67 +154,102 @@ export function HabitDetailScreen({
               <RenderHabitIcon icon={habit.icon} size={24} color={habit.color} />
             </View>
             <View style={styles.metaTextContainer}>
-              <Text style={styles.metaDescription}>
+              <Text style={[styles.metaDescription, { color: colors.textPrimary }]}>
                 {habit.description?.trim() || 'Daily habit'}
               </Text>
-              <Text style={styles.metaSubtitle}>{stats.subtitle}</Text>
+              <Text style={[styles.metaSubtitle, { color: colors.textSecondary }]}>{stats.subtitle}</Text>
             </View>
           </View>
 
-          {/* Primary Action Button: "Done today" / "Mark as done" */}
-          <TouchableOpacity
-            onPress={() => onToggleToday(habit.id)}
-            accessibilityRole="button"
-            accessibilityLabel={stats.isCompletedToday ? 'Done today' : 'Mark as done'}
-            style={[
-              styles.primaryCta,
-              stats.isCompletedToday
-                ? { backgroundColor: habit.color }
-                : {
-                    backgroundColor: habit.tintColor,
-                    borderColor: habit.color,
-                    borderWidth: 1.5,
-                  },
-            ]}>
-            <CheckmarkIcon
-              size={20}
-              color={stats.isCompletedToday ? '#0E0F12' : habit.color}
-              strokeWidth={2.6}
-            />
-            <Text
+          {/* Action Buttons: Mark done + Start Focus Session */}
+          <View style={styles.actionButtonsRow}>
+            <TouchableOpacity
+              onPress={() => onToggleToday(habit.id)}
+              accessibilityRole="button"
+              accessibilityLabel={stats.isCompletedToday ? 'Done today' : 'Mark as done'}
               style={[
-                styles.primaryCtaText,
-                stats.isCompletedToday ? { color: '#0E0F12' } : { color: habit.color },
+                styles.primaryCta,
+                stats.isCompletedToday
+                  ? { backgroundColor: habit.color }
+                  : {
+                      backgroundColor: habit.tintColor,
+                      borderColor: habit.color,
+                      borderWidth: 1.5,
+                    },
               ]}>
-              {stats.isCompletedToday ? 'Done today' : 'Mark as done'}
-            </Text>
-          </TouchableOpacity>
+              <CheckmarkIcon
+                size={20}
+                color={stats.isCompletedToday ? '#0E0F12' : habit.color}
+                strokeWidth={2.6}
+              />
+              <Text
+                style={[
+                  styles.primaryCtaText,
+                  stats.isCompletedToday ? { color: '#0E0F12' } : { color: habit.color },
+                ]}>
+                {stats.isCompletedToday ? 'Done today' : 'Mark done'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => {
+                if (!settings.isPro) {
+                  router.push('/paywall');
+                  return;
+                }
+                router.push({
+                  pathname: '/focus/[id]',
+                  params: { id: habit.id },
+                });
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Start Focus Session"
+              style={[
+                styles.focusCta,
+                {
+                  borderColor: habit.color,
+                  backgroundColor: colors.cardBackground,
+                },
+              ]}>
+              <ClockIcon size={18} color={habit.color} strokeWidth={2} />
+              <Text style={[styles.focusCtaText, { color: habit.color }]}>
+                {habit.focusConfig?.enabled
+                  ? `Focus (${habit.focusConfig.minutes < 60 ? `${habit.focusConfig.minutes}m` : `${habit.focusConfig.minutes / 60}h`})`
+                  : 'Focus'}
+              </Text>
+              {!settings.isPro && (
+                <View style={[styles.proBadgeMini, { backgroundColor: habit.tintColor }]}>
+                  <Text style={[styles.proBadgeMiniText, { color: habit.color }]}>PRO</Text>
+                </View>
+              )}
+            </TouchableOpacity>
+          </View>
 
           {/* Stat Cards: 4 columns (Streak, Best, Rate, Total) */}
           <View style={styles.statsRow}>
-            <View style={styles.statCard}>
-              <Text style={styles.statValue}>{stats.currentStreak}</Text>
-              <Text style={styles.statLabel}>Streak</Text>
+            <View style={[styles.statCard, { backgroundColor: colors.cardBackground }]}>
+              <Text style={[styles.statValue, { color: colors.textPrimary }]}>{stats.currentStreak}</Text>
+              <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Streak</Text>
             </View>
-            <View style={styles.statCard}>
-              <Text style={styles.statValue}>{stats.bestStreak}</Text>
-              <Text style={styles.statLabel}>Best</Text>
+            <View style={[styles.statCard, { backgroundColor: colors.cardBackground }]}>
+              <Text style={[styles.statValue, { color: colors.textPrimary }]}>{stats.bestStreak}</Text>
+              <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Best</Text>
             </View>
-            <View style={styles.statCard}>
-              <Text style={styles.statValue}>{stats.completionRate}</Text>
-              <Text style={styles.statLabel}>Rate</Text>
+            <View style={[styles.statCard, { backgroundColor: colors.cardBackground }]}>
+              <Text style={[styles.statValue, { color: colors.textPrimary }]}>{stats.completionRate}</Text>
+              <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Rate</Text>
             </View>
-            <View style={styles.statCard}>
-              <Text style={styles.statValue}>{stats.totalCompletions}</Text>
-              <Text style={styles.statLabel}>Total</Text>
+            <View style={[styles.statCard, { backgroundColor: colors.cardBackground }]}>
+              <Text style={[styles.statValue, { color: colors.textPrimary }]}>{stats.totalCompletions}</Text>
+              <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Total</Text>
             </View>
           </View>
 
           {/* Past Year Contribution Grid Card */}
-          <View style={styles.pastYearCard}>
+          <View style={[styles.pastYearCard, { backgroundColor: colors.cardBackground }]}>
             <View style={styles.cardHeaderRow}>
-              <Text style={styles.cardTitle}>Past year</Text>
-              <Text style={styles.cardSubtitle}>Scroll for earlier</Text>
+              <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>Past year</Text>
+              <Text style={[styles.cardSubtitle, { color: colors.textSecondary }]}>Scroll for earlier</Text>
             </View>
 
             <View style={styles.pastYearGridWrapper}>
@@ -208,12 +264,12 @@ export function HabitDetailScreen({
                 <View style={styles.pastYearColumnsRow}>
                   {pastYearWeeks.map((week, wIdx) => (
                     <View key={`week-${wIdx}`} style={styles.pastYearColumn}>
-                      {week.map((cell: GridCell, dIdx: number) => {
+                      {week.map((cell: GridCell) => {
                         const cellBg = cell.isFuture
                           ? 'transparent'
                           : cell.isCompleted
                             ? habit.color
-                            : 'rgba(255, 255, 255, 0.07)';
+                            : colors.cellEmpty;
 
                         return (
                           <Pressable
@@ -224,7 +280,7 @@ export function HabitDetailScreen({
                             style={[
                               styles.gridCell,
                               { backgroundColor: cellBg },
-                              cell.isToday && styles.todayRing,
+                              cell.isToday && [styles.todayRing, { borderColor: colors.textPrimary }],
                             ]}
                           />
                         );
@@ -235,24 +291,24 @@ export function HabitDetailScreen({
               </ScrollView>
 
               {/* Left Subtle Gradient Mask */}
-              <View pointerEvents="none" style={styles.leftFadeOverlay} />
+              <View pointerEvents="none" style={[styles.leftFadeOverlay, { backgroundColor: colors.isDark ? 'rgba(26, 28, 33, 0.6)' : 'rgba(255, 255, 255, 0.6)' }]} />
             </View>
           </View>
 
           {/* This Week Card (Day Circles) */}
-          <View style={styles.thisWeekCard}>
-            <Text style={styles.cardTitle}>This week</Text>
+          <View style={[styles.thisWeekCard, { backgroundColor: colors.cardBackground }]}>
+            <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>This week</Text>
             <View style={styles.thisWeekRow}>
               {thisWeekDays.map((d: WeekDayItem) => {
                 const dayBg = d.isFuture
-                  ? 'rgba(255, 255, 255, 0.04)'
+                  ? colors.cellEmpty
                   : d.isCompleted
                     ? habit.color
-                    : 'rgba(255, 255, 255, 0.07)';
+                    : colors.cellEmpty;
 
                 return (
                   <View key={d.dateStr} style={styles.dayCol}>
-                    <Text style={styles.dayColLabel}>{d.label}</Text>
+                    <Text style={[styles.dayColLabel, { color: colors.textSecondary }]}>{d.label}</Text>
                     <TouchableOpacity
                       disabled={d.isFuture}
                       onPress={() => onToggleDate(habit.id, d.dateStr)}
@@ -261,7 +317,7 @@ export function HabitDetailScreen({
                       style={[
                         styles.dayCircle,
                         { backgroundColor: dayBg },
-                        d.isToday && styles.todayDayCircleRing,
+                        d.isToday && [styles.todayDayCircleRing, { borderColor: colors.textPrimary }],
                       ]}>
                       {d.isCompleted ? (
                         <CheckmarkIcon size={18} color="#0E0F12" strokeWidth={2.6} />
@@ -276,8 +332,8 @@ export function HabitDetailScreen({
           {/* Charts Row: By Weekday & Last 12 Months */}
           <View style={styles.chartsRow}>
             {/* By Weekday Bar Chart */}
-            <View style={styles.chartCard}>
-              <Text style={styles.cardTitle}>By weekday</Text>
+            <View style={[styles.chartCard, { backgroundColor: colors.cardBackground }]}>
+              <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>By weekday</Text>
               <View style={styles.barsContainer}>
                 {weekdayBars.map((b, idx) => (
                   <View
@@ -286,7 +342,7 @@ export function HabitDetailScreen({
                       styles.weekdayBar,
                       {
                         height: b.height,
-                        backgroundColor: b.isPeak ? habit.color : habit.tintColor,
+                        backgroundColor: b.isPeak ? habit.color : (colors.isDark ? habit.tintColor : `${habit.color}35`),
                       },
                     ]}
                   />
@@ -294,7 +350,7 @@ export function HabitDetailScreen({
               </View>
               <View style={styles.chartLabelsRow}>
                 {weekdayBars.map((b, idx) => (
-                  <Text key={`wd-lbl-${idx}`} style={styles.chartBottomLabel}>
+                  <Text key={`wd-lbl-${idx}`} style={[styles.chartBottomLabel, { color: colors.textSecondary }]}>
                     {b.dayLabel}
                   </Text>
                 ))}
@@ -302,8 +358,8 @@ export function HabitDetailScreen({
             </View>
 
             {/* Last 12 Months Bar Chart */}
-            <View style={styles.chartCard}>
-              <Text style={styles.cardTitle}>Last 12 months</Text>
+            <View style={[styles.chartCard, { backgroundColor: colors.cardBackground }]}>
+              <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>Last 12 months</Text>
               <View style={styles.barsContainer}>
                 {monthStats.bars.map((m, idx) => (
                   <View
@@ -312,15 +368,15 @@ export function HabitDetailScreen({
                       styles.monthBar,
                       {
                         height: m.height,
-                        backgroundColor: m.isPeak ? habit.color : habit.tintColor,
+                        backgroundColor: m.isPeak ? habit.color : (colors.isDark ? habit.tintColor : `${habit.color}35`),
                       },
                     ]}
                   />
                 ))}
               </View>
               <View style={styles.monthLabelsRow}>
-                <Text style={styles.chartBottomLabel}>{monthStats.firstMonthLabel}</Text>
-                <Text style={styles.chartBottomLabel}>{monthStats.lastMonthLabel}</Text>
+                <Text style={[styles.chartBottomLabel, { color: colors.textSecondary }]}>{monthStats.firstMonthLabel}</Text>
+                <Text style={[styles.chartBottomLabel, { color: colors.textSecondary }]}>{monthStats.lastMonthLabel}</Text>
               </View>
             </View>
           </View>
@@ -331,22 +387,51 @@ export function HabitDetailScreen({
               onPress={handleOpenCalendar}
               accessibilityRole="button"
               accessibilityLabel="Open calendar"
-              style={styles.actionButton}>
-              <CalendarIcon size={20} color={ThemeColors.textPrimary} />
-              <Text style={styles.actionButtonText}>Open calendar</Text>
+              style={[styles.actionButton, { backgroundColor: colors.cardBackground }]}>
+              <CalendarIcon size={20} color={colors.textPrimary} />
+              <Text style={[styles.actionButtonText, { color: colors.textPrimary }]}>Open calendar</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               onPress={handleOpenNotes}
               accessibilityRole="button"
               accessibilityLabel={`Notes, ${noteCount} entries`}
-              style={styles.actionButton}>
-              <NoteIcon size={20} color={ThemeColors.textPrimary} />
-              <Text style={styles.actionButtonText}>
+              style={[styles.actionButton, { backgroundColor: colors.cardBackground }]}>
+              <NoteIcon size={20} color={colors.textPrimary} />
+              <Text style={[styles.actionButtonText, { color: colors.textPrimary }]}>
                 {noteCount > 0 ? `Notes (${noteCount})` : 'Notes'}
               </Text>
             </TouchableOpacity>
           </View>
+
+          {/* Export PDF Report Card */}
+          <TouchableOpacity
+            style={[
+              styles.exportPdfCard,
+              { backgroundColor: colors.cardBackground, borderColor: colors.borderSubtle },
+            ]}
+            onPress={handleExportPdf}
+            activeOpacity={0.7}
+            disabled={isExporting}
+            accessibilityRole="button"
+            accessibilityLabel="Export PDF Report">
+            <View style={[styles.pdfIconBubble, { backgroundColor: habit.tintColor }]}>
+              <PdfExportIcon size={20} color={habit.color} />
+            </View>
+            <View style={styles.exportPdfText}>
+              <Text style={[styles.exportPdfTitle, { color: colors.textPrimary }]}>
+                Export PDF Report
+              </Text>
+              <Text style={[styles.exportPdfSubtitle, { color: colors.textSecondary }]}>
+                Printable 52-week matrix, consistency & notes
+              </Text>
+            </View>
+            <View style={[styles.exportPdfPill, { backgroundColor: colors.buttonBackground }]}>
+              <Text style={[styles.exportPdfPillText, { color: colors.textPrimary }]}>
+                {isExporting ? 'Creating...' : 'Export'}
+              </Text>
+            </View>
+          </TouchableOpacity>
         </ScrollView>
 
         {/* Edit Habit Modal */}
@@ -433,9 +518,13 @@ const styles = StyleSheet.create({
     lineHeight: 16,
     marginTop: 2,
   },
-  primaryCta: {
+  actionButtonsRow: {
     marginTop: 12,
-    width: '100%',
+    flexDirection: 'row',
+    gap: 10,
+  },
+  primaryCta: {
+    flex: 1.1,
     height: 52,
     borderRadius: 14,
     flexDirection: 'row',
@@ -444,8 +533,33 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   primaryCtaText: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '600',
+  },
+  focusCta: {
+    flex: 0.9,
+    height: 52,
+    borderRadius: 14,
+    backgroundColor: '#16181D',
+    borderWidth: 1.5,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  focusCtaText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  proBadgeMini: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    marginLeft: 2,
+  },
+  proBadgeMiniText: {
+    fontSize: 10,
+    fontWeight: '700',
   },
   statsRow: {
     marginTop: 12,
@@ -621,5 +735,45 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
     color: ThemeColors.textPrimary,
+  },
+  exportPdfCard: {
+    marginTop: 10,
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  pdfIconBubble: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  exportPdfText: {
+    flex: 1,
+  },
+  exportPdfTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  exportPdfSubtitle: {
+    fontSize: 12,
+    fontWeight: '400',
+    marginTop: 2,
+  },
+  exportPdfPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  exportPdfPillText: {
+    fontSize: 13,
+    fontWeight: '600',
   },
 });

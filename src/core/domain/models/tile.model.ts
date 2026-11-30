@@ -4,6 +4,7 @@ export interface TileCell {
   isToday: boolean;
   isFuture: boolean;
   isCompleted: boolean;
+  isFrozen?: boolean;
 }
 
 export type TileColumn = TileCell[];

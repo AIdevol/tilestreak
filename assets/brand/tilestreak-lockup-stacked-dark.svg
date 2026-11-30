@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300">
+  <rect x="135" y="36" width="130" height="130" rx="28.9" fill="#14171D"/>
+  <rect x="153.2" y="54.2" width="26.0" height="26.0" rx="6.8" fill="#232730"/>
+  <rect x="187.0" y="54.2" width="26.0" height="26.0" rx="6.8" fill="#232730"/>
+  <rect x="220.8" y="54.2" width="26.0" height="26.0" rx="6.8" fill="#5BD66F"/>
+  <rect x="153.2" y="88.0" width="26.0" height="26.0" rx="6.8" fill="#232730"/>
+  <rect x="187.0" y="88.0" width="26.0" height="26.0" rx="6.8" fill="rgba(91,214,111,0.74)"/>
+  <rect x="220.8" y="88.0" width="26.0" height="26.0" rx="6.8" fill="rgba(91,214,111,0.88)"/>
+  <rect x="153.2" y="121.8" width="26.0" height="26.0" rx="6.8" fill="rgba(91,214,111,0.42)"/>
+  <rect x="187.0" y="121.8" width="26.0" height="26.0" rx="6.8" fill="rgba(91,214,111,0.58)"/>
+  <rect x="220.8" y="121.8" width="26.0" height="26.0" rx="6.8" fill="#232730"/>
+  <text x="200" y="222" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="44" font-weight="600" fill="#FFFFFF" letter-spacing="-1">tile<tspan font-weight="800" fill="#5BD66F">streak</tspan></text>
+</svg>

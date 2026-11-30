@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { ThemeColors } from '../../theme/colors';
+import { useThemeColors } from '../../theme/ThemeContext';
 import { IconButton } from '../common/IconButton';
 import { PlusIcon } from '../common/SvgIcons';
 
@@ -9,13 +10,14 @@ interface FloatingActionButtonProps {
 }
 
 export function FloatingActionButton({ onPress }: FloatingActionButtonProps) {
+  const colors = useThemeColors();
   return (
     <IconButton
       onPress={onPress}
       size={56}
       accessibilityLabel="Add habit"
-      style={styles.fab}>
-      <PlusIcon size={26} color={ThemeColors.fabIcon} strokeWidth={2.4} />
+      style={[styles.fab, { backgroundColor: colors.fabBackground }]}>
+      <PlusIcon size={26} color={colors.fabIcon} strokeWidth={2.4} />
     </IconButton>
   );
 }

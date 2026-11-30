@@ -5,6 +5,11 @@ import { getTodayISODate } from '../../core/services/date.utils';
 import { CreateHabitDTO } from '../../core/use-cases/create-habit.use-case';
 import { UpdateHabitDTO } from '../../core/use-cases/update-habit.use-case';
 import { getInitialSeedHabits } from '../../infrastructure/repositories/initial-seed.data';
+import { ensurePermission, rescheduleAll } from '../../services/notifications';
+import { HabitWidgetService } from '../../services/habitWidgetService';
+import { audioService } from '../../services/audioService';
+import { hapticsService } from '../../services/haptics';
+import { settingsRepository } from '../../infrastructure/repositories/async-storage-settings.repository';
 
 export function useHabitsViewModel() {
   const [habits, setHabits] = useState<Habit[]>([]);
@@ -28,9 +33,17 @@ export function useHabitsViewModel() {
       .execute(true)
       .then((all) => {
         if (isMounted) {
-          setHabits(all.filter((h) => !h.isArchived));
+          const activeHabits = all.filter((h) => !h.isArchived);
+          setHabits(activeHabits);
           setArchivedHabits(all.filter((h) => h.isArchived));
           setIsLoading(false);
+          if (activeHabits.length > 0) {
+            HabitWidgetService.syncHabitIfActive(activeHabits[0]).catch(() => {});
+          }
+          HabitWidgetService.checkAndApplyPendingWidgetToggle(all, async (id, dt) => {
+            await container.toggleHabitDayUseCase.execute(id, dt);
+            refreshData();
+          }).catch(() => {});
         }
       })
       .catch((error) => {
@@ -43,28 +56,61 @@ export function useHabitsViewModel() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [refreshData]);
 
   const toggleToday = useCallback(
     async (habitId: string) => {
       const todayStr = getTodayISODate();
+      let updatedHabit: Habit | null = null;
+      let isCompletedNow = false;
 
       // Optimistic update
-      setHabits((prev) =>
-        prev.map((h) => {
+      setHabits((prev) => {
+        const next = prev.map((h) => {
           if (h.id !== habitId) return h;
           const nextCompleted = { ...h.completedDates };
           if (nextCompleted[todayStr]) {
             delete nextCompleted[todayStr];
+            isCompletedNow = false;
           } else {
             nextCompleted[todayStr] = true;
+            isCompletedNow = true;
           }
-          return { ...h, completedDates: nextCompleted };
-        })
-      );
+          const updated = { ...h, completedDates: nextCompleted };
+          updatedHabit = updated;
+          return updated;
+        });
+
+        // Trigger musical & haptic feedback on completion
+        if (isCompletedNow) {
+          const activeHabits = next.filter((h) => !h.isArchived);
+          const completedCount = activeHabits.filter((h) => h.completedDates[todayStr]).length;
+          const allCompleted = activeHabits.length > 0 && completedCount === activeHabits.length;
+
+          hapticsService.success();
+          settingsRepository.getSettings().then((s) => {
+            if (s.tileSound !== false) {
+              if (allCompleted) {
+                audioService.playAllHabitsCompleteSound().catch(() => {});
+              } else {
+                audioService.playTileTapSound(completedCount - 1).catch(() => {});
+              }
+            }
+          });
+        } else {
+          hapticsService.light();
+        }
+
+        return next;
+      });
+
+      if (updatedHabit) {
+        HabitWidgetService.syncHabitIfActive(updatedHabit).catch(() => {});
+      }
 
       try {
         await container.toggleHabitDayUseCase.execute(habitId, todayStr);
+        rescheduleAll().catch(() => {});
       } catch (error) {
         console.error('Failed to toggle habit today:', error);
         refreshData();
@@ -75,22 +121,47 @@ export function useHabitsViewModel() {
 
   const toggleDate = useCallback(
     async (habitId: string, dateString: string) => {
+      let updatedHabit: Habit | null = null;
+      let isCompletedNow = false;
+
       // Optimistic update
-      setHabits((prev) =>
-        prev.map((h) => {
+      setHabits((prev) => {
+        const next = prev.map((h) => {
           if (h.id !== habitId) return h;
           const nextCompleted = { ...h.completedDates };
           if (nextCompleted[dateString]) {
             delete nextCompleted[dateString];
+            isCompletedNow = false;
           } else {
             nextCompleted[dateString] = true;
+            isCompletedNow = true;
           }
-          return { ...h, completedDates: nextCompleted };
-        })
-      );
+          const updated = { ...h, completedDates: nextCompleted };
+          updatedHabit = updated;
+          return updated;
+        });
+
+        if (isCompletedNow) {
+          hapticsService.success();
+          settingsRepository.getSettings().then((s) => {
+            if (s.tileSound !== false) {
+              audioService.playTileTapSound().catch(() => {});
+            }
+          });
+        } else {
+          hapticsService.light();
+        }
+
+        return next;
+      });
+
+      if (updatedHabit) {
+        HabitWidgetService.syncHabitIfActive(updatedHabit).catch(() => {});
+      }
 
       try {
         await container.toggleHabitDayUseCase.execute(habitId, dateString);
+        rescheduleAll().catch(() => {});
       } catch (error) {
         console.error('Failed to toggle habit date:', error);
         refreshData();
@@ -104,6 +175,11 @@ export function useHabitsViewModel() {
       try {
         const created = await container.createHabitUseCase.execute(dto);
         setHabits((prev) => [created, ...prev]);
+        HabitWidgetService.syncHabitIfActive(created).catch(() => {});
+        if (created.reminders?.length || created.reminderTime || created.focusConfig?.startTime) {
+          await ensurePermission();
+        }
+        rescheduleAll().catch(() => {});
       } catch (error) {
         console.error('Failed to create habit:', error);
         refreshData();
@@ -117,6 +193,11 @@ export function useHabitsViewModel() {
       try {
         const updated = await container.updateHabitUseCase.execute(dto);
         setHabits((prev) => prev.map((h) => (h.id === updated.id ? updated : h)));
+        HabitWidgetService.syncHabitIfActive(updated).catch(() => {});
+        if (updated.reminders?.length || updated.reminderTime || updated.focusConfig?.startTime) {
+          await ensurePermission();
+        }
+        rescheduleAll().catch(() => {});
         return updated;
       } catch (error) {
         console.error('Failed to update habit:', error);
@@ -131,6 +212,7 @@ export function useHabitsViewModel() {
     async (habitId: string) => {
       try {
         await container.archiveHabitUseCase.execute(habitId, true);
+        rescheduleAll().catch(() => {});
         refreshData();
       } catch (error) {
         console.error('Failed to archive habit:', error);
@@ -143,6 +225,7 @@ export function useHabitsViewModel() {
     async (habitId: string) => {
       try {
         await container.archiveHabitUseCase.execute(habitId, false);
+        rescheduleAll().catch(() => {});
         refreshData();
       } catch (error) {
         console.error('Failed to restore habit:', error);
@@ -159,6 +242,7 @@ export function useHabitsViewModel() {
 
       try {
         await container.habitRepository.deleteHabit(habitId);
+        rescheduleAll().catch(() => {});
       } catch (error) {
         console.error('Failed to permanently delete habit:', error);
         refreshData();
@@ -173,6 +257,7 @@ export function useHabitsViewModel() {
       await container.habitRepository.saveHabits(seed);
       setHabits(seed.filter((h) => !h.isArchived));
       setArchivedHabits(seed.filter((h) => h.isArchived));
+      rescheduleAll().catch(() => {});
     } catch (error) {
       console.error('Failed to reset demo habits:', error);
     }
@@ -183,6 +268,7 @@ export function useHabitsViewModel() {
       await container.habitRepository.saveHabits([]);
       setHabits([]);
       setArchivedHabits([]);
+      rescheduleAll().catch(() => {});
     } catch (error) {
       console.error('Failed to clear habits:', error);
     }
@@ -249,10 +335,63 @@ export function useHabitsViewModel() {
         const habit = await container.habitRepository.getHabitById(habitId);
         if (habit) {
           await container.habitRepository.saveHabit({ ...habit, reminders });
+          await ensurePermission();
+          await rescheduleAll();
         }
       } catch (error) {
         console.error('Failed to update habit reminders:', error);
         refreshData();
+      }
+    },
+    [refreshData]
+  );
+
+  const mergeBackupHabits = useCallback(
+    async (importedHabits: Habit[]) => {
+      try {
+        const allCurrent = await container.habitRepository.getHabits();
+        const currentMap = new Map(allCurrent.map((h) => [h.id, h]));
+
+        for (const imported of importedHabits) {
+          if (currentMap.has(imported.id)) {
+            const existing = currentMap.get(imported.id)!;
+            const mergedCompleted = {
+              ...(imported.completedDates || {}),
+              ...(existing.completedDates || {}),
+            };
+            const mergedNotes = {
+              ...(imported.notes || {}),
+              ...(existing.notes || {}),
+            };
+            currentMap.set(imported.id, {
+              ...existing,
+              completedDates: mergedCompleted,
+              notes: mergedNotes,
+            });
+          } else {
+            currentMap.set(imported.id, imported);
+          }
+        }
+
+        const mergedList = Array.from(currentMap.values());
+        await container.habitRepository.saveHabits(mergedList);
+        await refreshData();
+        rescheduleAll().catch(() => {});
+      } catch (error) {
+        console.error('Failed to merge backup habits:', error);
+      }
+    },
+    [refreshData]
+  );
+
+  const replaceWithBackupHabits = useCallback(
+    async (importedHabits: Habit[]) => {
+      try {
+        await container.habitRepository.saveHabits(importedHabits);
+        await refreshData();
+        rescheduleAll().catch(() => {});
+      } catch (error) {
+        console.error('Failed to replace backup habits:', error);
       }
     },
     [refreshData]
@@ -276,6 +415,8 @@ export function useHabitsViewModel() {
     deleteHabit,
     resetDemoData,
     clearAllHabits,
+    mergeBackupHabits,
+    replaceWithBackupHabits,
     refreshData,
   };
 }

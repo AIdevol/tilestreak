@@ -1,7 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Habit } from '../../core/domain/models/habit.model';
 import { IHabitRepository } from '../../core/domain/repositories/habit-repository.interface';
-import { getInitialSeedHabits } from './initial-seed.data';
 
 const STORAGE_KEY = '@tilestreak_habits_v1';
 
@@ -15,44 +14,47 @@ export class AsyncStorageHabitRepository implements IHabitRepository {
 
     try {
       const stored = await AsyncStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        const parsed: Habit[] = JSON.parse(stored);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const initial = getInitialSeedHabits();
-          const seedMap = new Map(initial.map((h) => [h.id, h]));
-          const existingIds = new Set(parsed.map((h) => h.id));
-          const hasAnyArchived = parsed.some((h) => h.isArchived);
+      if (stored !== null) {
+        const parsed: any[] = JSON.parse(stored);
+        if (Array.isArray(parsed)) {
+          const seen = new Set<string>();
+          const sanitized: Habit[] = parsed
+            .filter((h) => h && typeof h === 'object' && Boolean(h.id))
+            .map((h) => ({
+              ...h,
+              id: String(h.id),
+              name: String(h.name || 'Untitled Habit'),
+              color: h.color || '#4CAF50',
+              tintColor: h.tintColor || 'rgba(76, 175, 80, 0.15)',
+              icon: h.icon || h.iconValue || 'book',
+              frequency: h.frequency && typeof h.frequency === 'object' && h.frequency.type
+                ? h.frequency
+                : { type: h.frequencyType === 'weekly' ? 'weekly' : 'daily' },
+              completedDates: h.completedDates && typeof h.completedDates === 'object'
+                ? h.completedDates
+                : {},
+              frozenDates: h.frozenDates && typeof h.frozenDates === 'object'
+                ? h.frozenDates
+                : {},
+              isArchived: Boolean(h.isArchived),
+            }))
+            .filter((h) => {
+              if (seen.has(h.id)) return false;
+              seen.add(h.id);
+              return true;
+            });
 
-          let merged = parsed.map((h) => {
-            let updated = h;
-            if (!updated.notes && seedMap.get(h.id)?.notes) {
-              updated = { ...updated, notes: seedMap.get(h.id)?.notes };
-            }
-            if ((!updated.reminders || updated.reminders.length === 0) && seedMap.get(h.id)?.reminders) {
-              updated = { ...updated, reminders: seedMap.get(h.id)?.reminders };
-            }
-            return updated;
-          });
-
-          if (!hasAnyArchived) {
-            const seedArchived = initial.filter((h) => h.isArchived && !existingIds.has(h.id));
-            merged = [...merged, ...seedArchived];
-          }
-
-          this.inMemoryCache = merged;
+          this.inMemoryCache = sanitized;
           return [...this.inMemoryCache];
         }
       }
 
-      // Seed if empty
-      const initial = getInitialSeedHabits();
-      await this.saveHabits(initial);
-      return initial;
+      this.inMemoryCache = [];
+      return [];
     } catch (error) {
-      console.warn('Failed to load habits from AsyncStorage, using initial seed:', error);
-      const initial = getInitialSeedHabits();
-      this.inMemoryCache = initial;
-      return initial;
+      console.warn('Failed to load habits from AsyncStorage:', error);
+      this.inMemoryCache = [];
+      return [];
     }
   }
 
@@ -63,23 +65,23 @@ export class AsyncStorageHabitRepository implements IHabitRepository {
 
   public async saveHabit(habit: Habit): Promise<void> {
     const habits = await this.getHabits();
-    const index = habits.findIndex((h) => h.id === habit.id);
-
-    let updated: Habit[];
-    if (index >= 0) {
-      updated = [...habits];
-      updated[index] = habit;
-    } else {
-      updated = [habit, ...habits];
-    }
-
+    const remaining = habits.filter((h) => h.id !== habit.id);
+    const updated = [habit, ...remaining];
     await this.saveHabits(updated);
   }
 
   public async saveHabits(habits: Habit[]): Promise<void> {
-    this.inMemoryCache = [...habits];
+    const seen = new Set<string>();
+    const unique = habits.filter((h) => {
+      if (!h || !h.id) return false;
+      const idStr = String(h.id);
+      if (seen.has(idStr)) return false;
+      seen.add(idStr);
+      return true;
+    });
+    this.inMemoryCache = [...unique];
     try {
-      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(habits));
+      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(unique));
     } catch (error) {
       console.warn('Failed to persist habits to AsyncStorage:', error);
     }

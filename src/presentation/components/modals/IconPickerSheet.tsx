@@ -14,6 +14,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HabitIconType } from '../../../core/domain/models/habit.model';
 import { ThemeColors } from '../../theme/colors';
+import { useThemeColors } from '../../theme/ThemeContext';
 import { CloseIcon, RenderHabitIcon, SearchIcon } from '../common/SvgIcons';
 
 export interface IconPickerSheetProps {
@@ -144,6 +145,7 @@ export function IconPickerSheet({
   onSelectIcon,
   onClose,
 }: IconPickerSheetProps) {
+  const colors = useThemeColors();
   const { width: windowWidth } = useWindowDimensions();
   const insets = useSafeAreaInsets();
 
@@ -201,34 +203,35 @@ export function IconPickerSheet({
       {/* Bottom Sheet Container */}
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={[styles.sheetContainer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+        style={[styles.sheetContainer, { backgroundColor: colors.cardBackground, paddingBottom: Math.max(insets.bottom, 16) }]}>
         {/* Top Grab Handle */}
-        <View style={styles.grabHandle} />
+        <View style={[styles.grabHandle, { backgroundColor: colors.borderInactive }]} />
 
         {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.title}>Choose icon</Text>
+          <Text style={[styles.title, { color: colors.textPrimary }]}>Choose icon</Text>
           <TouchableOpacity
             onPress={onClose}
             accessibilityRole="button"
             accessibilityLabel="Close"
-            style={styles.closeButton}>
-            <CloseIcon size={18} color={ThemeColors.textPrimary} />
+            style={[styles.closeButton, { backgroundColor: colors.buttonBackground }]}>
+            <CloseIcon size={18} color={colors.textPrimary} />
           </TouchableOpacity>
         </View>
 
         {/* Tabs: Symbols vs Emoji */}
-        <View style={styles.tabContainer}>
+        <View style={[styles.tabContainer, { backgroundColor: colors.buttonBackground }]}>
           <TouchableOpacity
             onPress={() => setActiveTab('Symbols')}
             style={[
               styles.tabButton,
-              activeTab === 'Symbols' && styles.tabButtonActive,
+              activeTab === 'Symbols' && [styles.tabButtonActive, { backgroundColor: colors.isDark ? '#F2F3F5' : '#121418' }],
             ]}>
             <Text
               style={[
                 styles.tabText,
-                activeTab === 'Symbols' && styles.tabTextActive,
+                { color: colors.textSecondary },
+                activeTab === 'Symbols' && { color: colors.isDark ? '#0E0F12' : '#FFFFFF' },
               ]}>
               Symbols
             </Text>
@@ -237,12 +240,13 @@ export function IconPickerSheet({
             onPress={() => setActiveTab('Emoji')}
             style={[
               styles.tabButton,
-              activeTab === 'Emoji' && styles.tabButtonActive,
+              activeTab === 'Emoji' && [styles.tabButtonActive, { backgroundColor: colors.isDark ? '#F2F3F5' : '#121418' }],
             ]}>
             <Text
               style={[
                 styles.tabText,
-                activeTab === 'Emoji' && styles.tabTextActive,
+                { color: colors.textSecondary },
+                activeTab === 'Emoji' && { color: colors.isDark ? '#0E0F12' : '#FFFFFF' },
               ]}>
               Emoji
             </Text>
@@ -252,12 +256,12 @@ export function IconPickerSheet({
         {/* Search Bar */}
         <View style={styles.searchWrapper}>
           <View style={styles.searchIconPos}>
-            <SearchIcon size={18} color="#9A9EA8" />
+            <SearchIcon size={18} color={colors.textSecondary} />
           </View>
           <TextInput
-            style={styles.searchInput}
+            style={[styles.searchInput, { backgroundColor: colors.buttonBackground, borderColor: colors.borderSubtle, color: colors.textPrimary }]}
             placeholder={activeTab === 'Symbols' ? 'Search symbols' : 'Search emoji'}
-            placeholderTextColor="#9A9EA8"
+            placeholderTextColor={colors.textMuted}
             value={searchQuery}
             onChangeText={setSearchQuery}
             autoCapitalize="none"
@@ -298,14 +302,14 @@ export function IconPickerSheet({
                       <RenderHabitIcon
                         icon={item.key}
                         size={24}
-                        color={isSelected ? accentColor : '#E6E8EC'}
+                        color={isSelected ? accentColor : colors.textPrimary}
                       />
                     </TouchableOpacity>
                   );
                 })
               ) : (
                 <View style={styles.emptyContainer}>
-                  <Text style={styles.emptyText}>{`No symbols found for "${searchQuery}"`}</Text>
+                  <Text style={[styles.emptyText, { color: colors.textSecondary }]}>{`No symbols found for "${searchQuery}"`}</Text>
                 </View>
               )
             ) : filteredEmojis.length > 0 ? (
@@ -335,7 +339,7 @@ export function IconPickerSheet({
               })
             ) : (
               <View style={styles.emptyContainer}>
-                <Text style={styles.emptyText}>{`No emoji found for "${searchQuery}"`}</Text>
+                <Text style={[styles.emptyText, { color: colors.textSecondary }]}>{`No emoji found for "${searchQuery}"`}</Text>
               </View>
             )}
           </View>
@@ -343,15 +347,15 @@ export function IconPickerSheet({
 
         {/* Footer: Note & Primary Action Button */}
         <View style={styles.footerContainer}>
-          <Text style={styles.helperNote}>
+          <Text style={[styles.helperNote, { color: colors.textSecondary }]}>
             40 built-in symbols. Switch to Emoji to use any emoji as your habit icon.
           </Text>
           <TouchableOpacity
             onPress={handleUseIcon}
             accessibilityRole="button"
             accessibilityLabel="Use this icon"
-            style={styles.useIconButton}>
-            <Text style={styles.useIconButtonText}>Use this icon</Text>
+            style={[styles.useIconButton, { backgroundColor: colors.fabBackground }]}>
+            <Text style={[styles.useIconButtonText, { color: colors.fabIcon }]}>Use this icon</Text>
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>

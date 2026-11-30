@@ -1,25 +1,41 @@
-import React from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
-  Alert,
   Animated,
+  AppState,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
-  UIManager,
   View,
 } from 'react-native';
+import * as Linking from 'expo-linking';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { ChevronLeftIcon, ChevronRightIcon } from '../components/common/SvgIcons';
+import {
+  CheckmarkIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  HeartIcon,
+  ShieldIcon,
+  SparklesIcon,
+  StarIcon,
+} from '../components/common/SvgIcons';
 import { useHabitsViewModel } from '../hooks/useHabitsViewModel';
 import { useSettingsViewModel } from '../hooks/useSettingsViewModel';
+import { restorePurchases } from '../../services/purchases';
+import { useThemeColors } from '../theme/ThemeContext';
+import { HeroModal } from '../components/modals/HeroModal';
+import { TilestreakLogo } from '../components/common/TilestreakLogo';
+import { hapticsService } from '../../services/haptics';
+import { updateService } from '../../services/updateService';
+import { useTranslation } from '../../i18n/useTranslation';
+import { AppBlockerModal } from '../components/modals/AppBlockerModal';
+import { PermissionsSetupModal } from '../components/modals/PermissionsSetupModal';
+import { appBlockerService } from '../../services/appBlockerService';
+import { nativeAppBlocker } from '../../services/nativeAppBlocker';
 
-if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
 
 interface SettingRowProps {
   label: string;
@@ -46,6 +62,7 @@ function SettingRow({
   isFirst = false,
   onPress,
 }: SettingRowProps) {
+  const colors = useThemeColors();
   // Animated knob position for the custom switch matching mockup
   const [knobAnim] = React.useState(new Animated.Value(switchValue ? 23 : 3));
 
@@ -58,11 +75,11 @@ function SettingRow({
   }, [knobAnim, switchValue]);
 
   const content = (
-    <View style={[styles.row, !isFirst && styles.rowBorderTop]}>
-      <Text style={styles.rowLabel}>{label}</Text>
+    <View style={[styles.row, !isFirst && { borderTopWidth: 1, borderTopColor: colors.borderSubtle }]}>
+      <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>{label}</Text>
 
       <View style={styles.rowRight}>
-        {hasValue && <Text style={styles.rowValue}>{value}</Text>}
+        {hasValue && <Text style={[styles.rowValue, { color: colors.textSecondary }]}>{value}</Text>}
 
         {isPro && (
           <View style={styles.proBadge}>
@@ -78,13 +95,13 @@ function SettingRow({
             onPress={onToggleSwitch}
             style={[
               styles.switchTrack,
-              { backgroundColor: switchValue ? '#4CAF50' : '#2F323A' },
+              { backgroundColor: switchValue ? '#4CAF50' : colors.buttonBackground },
             ]}>
             <Animated.View style={[styles.switchThumb, { left: knobAnim }]} />
           </Pressable>
         )}
 
-        {chevron && <ChevronRightIcon size={16} color="#9A9EA8" strokeWidth={2.2} />}
+        {chevron && <ChevronRightIcon size={16} color={colors.textSecondary} strokeWidth={2.2} />}
       </View>
     </View>
   );
@@ -106,163 +123,194 @@ function SettingRow({
 
 export function SettingsScreen() {
   const insets = useSafeAreaInsets();
-  const { archivedHabits, resetDemoData, clearAllHabits } = useHabitsViewModel();
+  const colors = useThemeColors();
+  const { archivedHabits } = useHabitsViewModel();
   const {
     settings,
     toggleHaptics,
-    setWeekStartsOn,
-    setTheme,
-    toggleNotifications,
+    toggleTileSound,
     setIsPro,
   } = useSettingsViewModel();
+  const { t, currentLanguageInfo } = useTranslation();
+
+  type SettingsModalType =
+    | 'rate'
+    | 'feedback'
+    | 'privacy'
+    | 'restore'
+    | 'restoredSuccess'
+    | 'update'
+    | null;
+  const [activeModal, setActiveModal] = useState<SettingsModalType>(null);
+  const [selectedStars, setSelectedStars] = useState(5);
+  const [isAppBlockerVisible, setIsAppBlockerVisible] = useState(false);
+  const [blockedAppsCount, setBlockedAppsCount] = useState<number>(
+    () => appBlockerService.getBlockedAppIds().length
+  );
+  const [isBlockerMasterEnabled, setIsBlockerMasterEnabled] = useState<boolean>(
+    () => appBlockerService.isMasterEnabled()
+  );
+  const [showPermissionsModal, setShowPermissionsModal] = useState(false);
+  const [allPermissionsActive, setAllPermissionsActive] = useState(true);
+
+  const checkPermissions = useCallback(async () => {
+    if (Platform.OS === 'android') {
+      const overlay = await nativeAppBlocker.isOverlayPermissionGranted();
+      let notifGranted = false;
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const Notifications = require('expo-notifications');
+        const notif = await Notifications.getPermissionsAsync();
+        notifGranted = notif.status === 'granted';
+      } catch {
+        notifGranted = false;
+      }
+      setAllPermissionsActive(overlay && notifGranted);
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      checkPermissions();
+    }, 100);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        checkPermissions();
+      }
+    });
+    return () => {
+      clearTimeout(timer);
+      sub.remove();
+    };
+  }, [checkPermissions]);
+
+  useEffect(() => {
+    const unsub = appBlockerService.subscribe(() => {
+      setBlockedAppsCount(appBlockerService.getBlockedAppIds().length);
+      setIsBlockerMasterEnabled(appBlockerService.isMasterEnabled());
+    });
+    return unsub;
+  }, []);
+  const [updateStatus, setUpdateStatus] = useState<{
+    checking: boolean;
+    title: string;
+    description: string;
+    canUpdate: boolean;
+  }>({
+    checking: false,
+    title: 'Live Updates',
+    description: '',
+    canUpdate: false,
+  });
+
+  const handleCheckUpdates = async () => {
+    hapticsService.light();
+    setUpdateStatus({
+      checking: true,
+      title: 'Checking for Updates',
+      description: 'Connecting to update channel...',
+      canUpdate: false,
+    });
+    setActiveModal('update');
+
+    const result = await updateService.checkForUpdate();
+    if (result.isAvailable) {
+      setUpdateStatus({
+        checking: false,
+        title: 'New Update Available',
+        description: 'A new live update is ready to download and install.',
+        canUpdate: true,
+      });
+    } else {
+      setUpdateStatus({
+        checking: false,
+        title: result.isEnabled ? 'Up to Date' : 'Live Updates',
+        description: result.message,
+        canUpdate: false,
+      });
+    }
+  };
+
+  const handleApplyUpdate = async () => {
+    hapticsService.medium();
+    setUpdateStatus({
+      checking: true,
+      title: 'Applying Update',
+      description: 'Restarting app with new bundle...',
+      canUpdate: false,
+    });
+    await updateService.fetchAndApplyUpdate();
+  };
 
   const handleUpgrade = () => {
-    Alert.alert(
-      'Tilestreak Pro',
-      'Upgrade to Pro for $4.99 (one-time purchase):\n\n• Unlimited habits (Free tier has a 4-habit limit)\n• Interactive home screen widgets\n• Automatic cloud backups & sync\n• All premium themes & icon palettes\n• Detailed trend reports',
-      [
-        {
-          text: 'Upgrade Now ($4.99)',
-          onPress: () => {
-            setIsPro(true);
-            Alert.alert(
-              'Welcome to Pro!',
-              'Thank you for upgrading! All Tilestreak Pro features are now unlocked on this device.',
-            );
-          },
-        },
-        { text: 'Maybe Later', style: 'cancel' },
-      ],
-    );
+    router.push('/paywall');
   };
 
   const handleRestorePurchases = () => {
-    Alert.alert('Restore Purchases', 'Restoring purchases from App Store / Google Play...', [
-      {
-        text: 'OK',
-        onPress: () => {
-          setIsPro(true);
-          Alert.alert(
-            'Purchases Restored',
-            'Your previous purchases have been successfully restored.',
-          );
-        },
-      },
-    ]);
+    setActiveModal('restore');
+  };
+
+  const handleExecuteRestore = async () => {
+    hapticsService.light();
+    const success = await restorePurchases();
+    if (success) {
+      setIsPro(true);
+      setActiveModal('restoredSuccess');
+    } else {
+      setActiveModal(null);
+    }
   };
 
   const handleWeekStartsOn = () => {
-    Alert.alert(
-      'Week starts on',
-      'Choose the first day of the week for streak calculations and calendar grids.',
-      [
-        { text: 'Monday', onPress: () => setWeekStartsOn('Monday') },
-        { text: 'Sunday', onPress: () => setWeekStartsOn('Sunday') },
-        { text: 'Saturday', onPress: () => setWeekStartsOn('Saturday') },
-        { text: 'Cancel', style: 'cancel' },
-      ],
-    );
+    router.push('/settings/week-start');
   };
 
   const handleTheme = () => {
-    Alert.alert('Theme', 'Choose your preferred appearance.', [
-      { text: 'System', onPress: () => setTheme('System') },
-      { text: 'Dark', onPress: () => setTheme('Dark') },
-      { text: 'Light', onPress: () => setTheme('Light') },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
+    hapticsService.light();
+    router.push('/settings/theme');
   };
 
   const handleDailyCheckIn = () => {
-    router.push('/checkin');
+    router.push('/settings/daily-checkin');
   };
 
   const handleNotifications = () => {
-    Alert.alert(
-      'Notifications',
-      `Notifications are currently ${settings.notificationsAllowed ? 'Allowed' : 'Off'}.`,
-      [
-        {
-          text: settings.notificationsAllowed ? 'Disable Notifications' : 'Allow Notifications',
-          onPress: () => toggleNotifications(),
-        },
-        { text: 'Cancel', style: 'cancel' },
-      ],
-    );
+    router.push('/settings/notifications');
   };
 
   const handleBackup = () => {
-    Alert.alert(
-      'Backup and Restore',
-      'Cloud backup and restore is a Tilestreak Pro feature. Upgrade to automatically back up your habit streaks and history.',
-      [
-        { text: 'Upgrade to Pro', onPress: handleUpgrade },
-        { text: 'Not Now', style: 'cancel' },
-      ],
-    );
+    if (!settings.isPro) {
+      router.push('/paywall');
+      return;
+    }
+    router.push('/settings/backup');
   };
 
   const handleRate = () => {
-    Alert.alert(
-      'Rate Tilestreak',
-      'Enjoying Tilestreak? If you find the app helpful, leaving a 5-star review helps us grow and keep improving!',
-      [
-        { text: 'Rate 5 Stars', onPress: () => {} },
-        { text: 'Remind Me Later', style: 'cancel' },
-      ],
-    );
+    hapticsService.light();
+    setActiveModal('rate');
+  };
+
+  const handleRateSubmit = () => {
+    hapticsService.success();
+    setActiveModal(null);
+    Linking.openURL('https://play.google.com/store/apps/details?id=com.tilestreak').catch(() => {});
   };
 
   const handleSendFeedback = () => {
-    Alert.alert(
-      'Send Feedback',
-      'Have ideas, feature requests, or questions? We would love to hear from you at feedback@tilestreak.app.',
-      [{ text: 'OK' }],
-    );
+    hapticsService.light();
+    setActiveModal('feedback');
+  };
+
+  const handleSendEmail = () => {
+    hapticsService.light();
+    Linking.openURL('mailto:feedback@tilestreak.app?subject=Tilestreak%20Feedback').catch(() => {});
+    setActiveModal(null);
   };
 
   const handlePrivacyPolicy = () => {
-    Alert.alert(
-      'Privacy Policy & Terms',
-      'Tilestreak is private by default. Your habits, daily completions, streak metrics, and notes are stored strictly on your device and are never shared, sold, or used for tracking.',
-      [{ text: 'Got it' }],
-    );
-  };
-
-  const handleResetDemoData = () => {
-    Alert.alert(
-      'Reset Demo Habits',
-      'Reset all habits and completions back to the default demo habits?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Reset Habits',
-          style: 'destructive',
-          onPress: () => {
-            resetDemoData();
-            Alert.alert('Habits Reset', 'Demo habits have been restored.');
-          },
-        },
-      ],
-    );
-  };
-
-  const handleClearAllHabits = () => {
-    Alert.alert(
-      'Clear All Habits',
-      'This will remove all active habits to test the empty state. This action cannot be undone.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Clear All',
-          style: 'destructive',
-          onPress: () => {
-            clearAllHabits();
-            Alert.alert('Cleared', 'All active habits have been cleared.');
-          },
-        },
-      ],
-    );
+    hapticsService.light();
+    setActiveModal('privacy');
   };
 
   const dailyCheckInDisplay = settings.dailyCheckInEnabled
@@ -272,18 +320,18 @@ export function SettingsScreen() {
   const archivedCountDisplay = archivedHabits.length.toString();
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <View style={styles.container}>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
         {/* Header (44px) */}
         <View style={styles.header}>
           <TouchableOpacity
-            style={styles.backButton}
+            style={[styles.backButton, { backgroundColor: colors.buttonBackground }]}
             onPress={() => router.back()}
             accessibilityLabel="Back"
             activeOpacity={0.7}>
-            <ChevronLeftIcon size={22} color="#F2F3F5" strokeWidth={2} />
+            <ChevronLeftIcon size={22} color={colors.textPrimary} strokeWidth={2} />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Settings</Text>
+          <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>{t.settings.title}</Text>
         </View>
 
         {/* Content list */}
@@ -295,36 +343,48 @@ export function SettingsScreen() {
           ]}
           showsVerticalScrollIndicator={false}>
           {/* Pro Upgrade Card */}
-          <View style={styles.proCard}>
+          <View style={[styles.proCard, { backgroundColor: colors.cardBackground, borderColor: colors.borderSubtle }]}>
             <View style={styles.proCardTop}>
               <View style={styles.proCardText}>
-                <Text style={styles.proCardTitle}>Tilestreak Pro</Text>
-                <Text style={styles.proCardSubtitle}>
-                  Unlimited habits, widgets and backups
+                <Text style={[styles.proCardTitle, { color: colors.textPrimary }]}>
+                  {settings.isPro ? 'Tilestreak Pro' : 'Tilestreak Pro'}
+                </Text>
+                <Text style={[styles.proCardSubtitle, { color: colors.textSecondary }]}>
+                  {settings.isPro
+                    ? 'All features, widgets and unlimited habits are unlocked.'
+                    : 'Unlimited habits, widgets and backups'}
                 </Text>
               </View>
-              <TouchableOpacity
-                style={styles.upgradeButton}
-                activeOpacity={0.8}
-                onPress={handleUpgrade}>
-                <Text style={styles.upgradeButtonText}>Upgrade</Text>
-              </TouchableOpacity>
+              {settings.isPro ? (
+                <View style={styles.proActiveBadge}>
+                  <Text style={styles.proActiveBadgeText}>PRO ACTIVE</Text>
+                </View>
+              ) : (
+                <TouchableOpacity
+                  style={[styles.upgradeButton, { backgroundColor: colors.fabBackground }]}
+                  activeOpacity={0.8}
+                  onPress={handleUpgrade}>
+                  <Text style={[styles.upgradeButtonText, { color: colors.fabIcon }]}>Upgrade</Text>
+                </TouchableOpacity>
+              )}
             </View>
 
-            <TouchableOpacity
-              style={styles.restoreButton}
-              activeOpacity={0.7}
-              onPress={handleRestorePurchases}>
-              <Text style={styles.restoreButtonText}>Restore purchases</Text>
-            </TouchableOpacity>
+            {!settings.isPro && (
+              <TouchableOpacity
+                style={styles.restoreButton}
+                activeOpacity={0.7}
+                onPress={handleRestorePurchases}>
+                <Text style={[styles.restoreButtonText, { color: colors.textSecondary }]}>Restore purchases</Text>
+              </TouchableOpacity>
+            )}
           </View>
 
           {/* Group 1: GENERAL */}
           <View style={styles.groupContainer}>
-            <Text style={styles.groupTitle}>GENERAL</Text>
-            <View style={styles.groupCard}>
+            <Text style={[styles.groupTitle, { color: colors.textSecondary }]}>{t.settings.general}</Text>
+            <View style={[styles.groupCard, { backgroundColor: colors.cardBackground, borderColor: colors.borderSubtle }]}>
               <SettingRow
-                label="Week starts on"
+                label={t.settings.weekStart}
                 hasValue
                 value={settings.weekStartsOn}
                 chevron
@@ -332,17 +392,54 @@ export function SettingsScreen() {
                 onPress={handleWeekStartsOn}
               />
               <SettingRow
-                label="Theme"
+                label={t.settings.theme}
                 hasValue
                 value={settings.theme}
                 chevron
                 onPress={handleTheme}
               />
               <SettingRow
-                label="Haptics"
+                label={t.settings.language}
+                hasValue
+                value={`${currentLanguageInfo.flag} ${currentLanguageInfo.nativeName}`}
+                chevron
+                onPress={() => router.push('/settings/language')}
+              />
+              <SettingRow
+                label="App Blocker Shield"
+                hasValue
+                value={
+                  isBlockerMasterEnabled
+                    ? blockedAppsCount > 0
+                      ? `${blockedAppsCount} Active`
+                      : 'None'
+                    : 'Off'
+                }
+                chevron
+                onPress={() => router.push('/settings/app-blocker')}
+              />
+              <SettingRow
+                label="Permissions & Access Check"
+                hasValue
+                value={allPermissionsActive ? 'All Active ✓' : 'Action Needed ⚠️'}
+                chevron
+                onPress={() => {
+                  hapticsService.light();
+                  setShowPermissionsModal(true);
+                }}
+              />
+              <SettingRow
+                label={t.settings.haptics}
                 isSwitch
                 switchValue={settings.haptics}
                 onToggleSwitch={toggleHaptics}
+                chevron={false}
+              />
+              <SettingRow
+                label={t.settings.tileSound}
+                isSwitch
+                switchValue={settings.tileSound}
+                onToggleSwitch={toggleTileSound}
                 chevron={false}
               />
             </View>
@@ -350,8 +447,8 @@ export function SettingsScreen() {
 
           {/* Group 2: REMINDERS */}
           <View style={styles.groupContainer}>
-            <Text style={styles.groupTitle}>REMINDERS</Text>
-            <View style={styles.groupCard}>
+            <Text style={[styles.groupTitle, { color: colors.textSecondary }]}>REMINDERS</Text>
+            <View style={[styles.groupCard, { backgroundColor: colors.cardBackground, borderColor: colors.borderSubtle }]}>
               <SettingRow
                 label="Daily check-in"
                 hasValue
@@ -361,7 +458,7 @@ export function SettingsScreen() {
                 onPress={handleDailyCheckIn}
               />
               <SettingRow
-                label="Notifications"
+                label="Notifications & Tunes"
                 hasValue
                 value={notificationsDisplay}
                 chevron
@@ -372,8 +469,8 @@ export function SettingsScreen() {
 
           {/* Group 3: DATA */}
           <View style={styles.groupContainer}>
-            <Text style={styles.groupTitle}>DATA</Text>
-            <View style={styles.groupCard}>
+            <Text style={[styles.groupTitle, { color: colors.textSecondary }]}>DATA</Text>
+            <View style={[styles.groupCard, { backgroundColor: colors.cardBackground, borderColor: colors.borderSubtle }]}>
               <SettingRow
                 label="Backup and restore"
                 isPro
@@ -393,51 +490,220 @@ export function SettingsScreen() {
 
           {/* Group 4: ABOUT */}
           <View style={styles.groupContainer}>
-            <Text style={styles.groupTitle}>ABOUT</Text>
-            <View style={styles.groupCard}>
+            <Text style={[styles.groupTitle, { color: colors.textSecondary }]}>{t.settings.about}</Text>
+            <View style={[styles.groupCard, { backgroundColor: colors.cardBackground, borderColor: colors.borderSubtle }]}>
               <SettingRow
-                label="Rate the app"
+                label={t.settings.rateApp}
                 chevron
                 isFirst
                 onPress={handleRate}
               />
               <SettingRow
-                label="Send feedback"
+                label={t.settings.feedback}
                 chevron
                 onPress={handleSendFeedback}
               />
               <SettingRow
-                label="Privacy policy and terms"
+                label={t.settings.privacy}
                 chevron
                 onPress={handlePrivacyPolicy}
               />
               <SettingRow
-                label="Version"
+                label={t.settings.checkUpdates}
+                chevron
+                onPress={handleCheckUpdates}
+              />
+              <SettingRow
+                label={t.settings.version}
                 hasValue
-                value="1.0.0"
+                value={`1.0.0${updateService.getChannel() ? ` (${updateService.getChannel()})` : ''}`}
                 chevron={false}
               />
             </View>
           </View>
 
-          {/* Group 5: DEVELOPER & DATA TESTING */}
-          <View style={styles.groupContainer}>
-            <Text style={styles.groupTitle}>DEMO & DATA TESTING</Text>
-            <View style={styles.groupCard}>
-              <SettingRow
-                label="Reset demo habits"
-                chevron
-                isFirst
-                onPress={handleResetDemoData}
-              />
-              <SettingRow
-                label="Clear all habits (Empty state)"
-                chevron
-                onPress={handleClearAllHabits}
-              />
-            </View>
+          {/* Brand Footer */}
+          <View style={styles.footerBrand}>
+            <TilestreakLogo variant="lockup-stacked" size={38} isDark={colors.isDark} />
+            <Text style={[styles.footerTagline, { color: colors.textSecondary }]}>
+              Build habits one tile at a time
+            </Text>
           </View>
         </ScrollView>
+
+        {/* Rate Tilestreak Hero Modal */}
+        <HeroModal
+          visible={activeModal === 'rate'}
+          onClose={() => setActiveModal(null)}
+          heroColor="#FFB800"
+          tagText="RATE TILESTREAK"
+          icon={<StarIcon size={34} color="#FFFFFF" />}
+          title="Rate Tilestreak"
+          description="Enjoying Tilestreak? If you find the app helpful, leaving a 5-star review helps us grow and keep improving!"
+          primaryButton={{
+            text: 'Rate 5 Stars ⭐',
+            onPress: handleRateSubmit,
+          }}
+          secondaryButton={{
+            text: 'Remind Me Later',
+            onPress: () => setActiveModal(null),
+          }}>
+          <View style={{ alignItems: 'center', gap: 10, marginVertical: 8 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 10 }}>
+              {[1, 2, 3, 4, 5].map((star) => (
+                <TouchableOpacity
+                  key={star}
+                  onPress={() => {
+                    hapticsService.light();
+                    setSelectedStars(star);
+                  }}
+                  activeOpacity={0.7}
+                  hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}>
+                  <StarIcon
+                    size={34}
+                    color={star <= selectedStars ? '#FFB800' : colors.buttonBackground}
+                  />
+                </TouchableOpacity>
+              ))}
+            </View>
+            <Text style={{ fontSize: 13, fontWeight: '600', color: '#FFB800' }}>
+              {selectedStars === 5
+                ? '5.0 • Loved it! ⭐⭐⭐⭐⭐'
+                : selectedStars === 4
+                  ? '4.0 • Great app! ⭐⭐⭐⭐'
+                  : selectedStars === 3
+                    ? '3.0 • Good ⭐⭐⭐'
+                    : selectedStars === 2
+                      ? '2.0 • Needs improvement'
+                      : '1.0 • Not satisfied'}
+            </Text>
+          </View>
+        </HeroModal>
+
+        {/* Send Feedback Hero Modal */}
+        <HeroModal
+          visible={activeModal === 'feedback'}
+          onClose={() => setActiveModal(null)}
+          heroColor="#10B981"
+          tagText="FEEDBACK"
+          icon={<HeartIcon size={32} color="#FFFFFF" />}
+          title="Send Feedback"
+          primaryButton={{
+            text: 'Send Email ✉️',
+            onPress: handleSendEmail,
+          }}
+          secondaryButton={{
+            text: 'Close',
+            onPress: () => setActiveModal(null),
+          }}>
+          <TouchableOpacity
+            style={{
+              backgroundColor: colors.buttonBackground,
+              paddingHorizontal: 16,
+              paddingVertical: 12,
+              borderRadius: 14,
+              alignItems: 'center',
+              marginTop: 4,
+            }}
+            onPress={handleSendEmail}
+            activeOpacity={0.7}>
+            <Text style={{ fontSize: 14, fontWeight: '600', color: '#10B981' }}>
+              feedback@tilestreak.app
+            </Text>
+          </TouchableOpacity>
+        </HeroModal>
+
+        {/* Privacy Policy & Terms Hero Modal */}
+        <HeroModal
+          visible={activeModal === 'privacy'}
+          onClose={() => setActiveModal(null)}
+          heroColor="#3B82F6"
+          tagText="PRIVACY"
+          icon={<ShieldIcon size={32} color="#FFFFFF" />}
+          title="Private by Default"
+          description="All habits and data stay on your device."
+          primaryButton={{
+            text: 'Got It',
+            onPress: () => setActiveModal(null),
+          }}
+        />
+
+        {/* Restore Purchases Hero Modal */}
+        <HeroModal
+          visible={activeModal === 'restore'}
+          onClose={() => setActiveModal(null)}
+          heroColor="#8B5CF6"
+          tagText="PURCHASES"
+          icon={<SparklesIcon size={32} color="#FFFFFF" />}
+          title="Restore Purchases"
+          primaryButton={{
+            text: 'Restore Now',
+            onPress: handleExecuteRestore,
+          }}
+          secondaryButton={{
+            text: 'Cancel',
+            onPress: () => setActiveModal(null),
+          }}
+        />
+
+        {/* Restore Purchases Success Hero Modal */}
+        <HeroModal
+          visible={activeModal === 'restoredSuccess'}
+          onClose={() => setActiveModal(null)}
+          heroColor="#10B981"
+          tagText="SUCCESS"
+          icon={<CheckmarkIcon size={32} color="#FFFFFF" strokeWidth={2.4} />}
+          title="Purchases Restored"
+          primaryButton={{
+            text: 'Done',
+            onPress: () => setActiveModal(null),
+          }}
+        />
+
+        {/* Live Updates Modal */}
+        <HeroModal
+          visible={activeModal === 'update'}
+          onClose={() => setActiveModal(null)}
+          heroColor="#3B82F6"
+          tagText="EAS UPDATE"
+          icon={<SparklesIcon size={32} color="#FFFFFF" />}
+          title={updateStatus.title}
+          description={updateStatus.description}
+          primaryButton={
+            updateStatus.canUpdate
+              ? {
+                  text: 'Install & Restart',
+                  onPress: handleApplyUpdate,
+                }
+              : {
+                  text: 'Close',
+                  onPress: () => setActiveModal(null),
+                }
+          }
+          secondaryButton={
+            updateStatus.canUpdate
+              ? {
+                  text: 'Later',
+                  onPress: () => setActiveModal(null),
+                }
+              : undefined
+          }
+        />
+
+        {/* App Blocker Shield Modal */}
+        <AppBlockerModal
+          visible={isAppBlockerVisible}
+          onClose={() => {
+            setIsAppBlockerVisible(false);
+            setBlockedAppsCount(appBlockerService.getBlockedAppIds().length);
+          }}
+        />
+
+        {/* Permissions Diagnostics & Setup Modal */}
+        <PermissionsSetupModal
+          visible={showPermissionsModal}
+          onClose={() => setShowPermissionsModal(false)}
+        />
       </View>
     </SafeAreaView>
   );
@@ -510,6 +776,20 @@ const styles = StyleSheet.create({
     color: '#9A9EA8',
     lineHeight: 17,
     marginTop: 2,
+  },
+  proActiveBadge: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 14,
+    backgroundColor: 'rgba(76, 175, 80, 0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(76, 175, 80, 0.35)',
+  },
+  proActiveBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#4CAF50',
+    letterSpacing: 0.5,
   },
   upgradeButton: {
     height: 44,
@@ -605,5 +885,17 @@ const styles = StyleSheet.create({
     height: 26,
     borderRadius: 13,
     backgroundColor: '#F2F3F5',
+  },
+  footerBrand: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingTop: 36,
+    paddingBottom: 20,
+    gap: 8,
+  },
+  footerTagline: {
+    fontSize: 12,
+    fontWeight: '500',
+    letterSpacing: 0.2,
   },
 });

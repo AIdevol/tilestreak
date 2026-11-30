@@ -1,28 +1,31 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Alert,
   Animated,
   LayoutAnimation,
   PanResponder,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
-  UIManager,
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { HabitReminder } from '../../core/domain/models/habit.model';
-import { ChevronLeftIcon, PlusIcon, TrashIcon } from '../components/common/SvgIcons';
+import {
+  BellIcon,
+  ChevronLeftIcon,
+  ClockIcon,
+  PlusIcon,
+  TrashIcon,
+} from '../components/common/SvgIcons';
 import { TimePickerSheet } from '../components/modals/TimePickerSheet';
+import { HeroModal } from '../components/modals/HeroModal';
 import { useHabitsViewModel } from '../hooks/useHabitsViewModel';
+import { useSettingsViewModel } from '../hooks/useSettingsViewModel';
+import { useThemeColors } from '../theme/ThemeContext';
 import { getTodayISODate } from '../../core/services/date.utils';
-
-if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
+import { hapticsService } from '../../services/haptics';
 
 const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -48,8 +51,8 @@ function ReminderCard({
   onEditTime,
   onDelete,
 }: ReminderCardProps) {
+  const colors = useThemeColors();
   const pan = useMemo(() => new Animated.ValueXY(), []);
-  const [isSwiped, setIsSwiped] = useState(false);
 
   const panResponder = useMemo(
     () =>
@@ -59,121 +62,136 @@ function ReminderCard({
         },
         onPanResponderMove: (_, gestureState) => {
           if (gestureState.dx < 0) {
-            // Dragging left (reveal delete)
             pan.setValue({ x: Math.max(gestureState.dx, -80), y: 0 });
           } else {
-            // Dragging right
-            pan.setValue({ x: Math.min(-80 + gestureState.dx, 0), y: 0 });
+            pan.setValue({ x: 0, y: 0 });
           }
         },
         onPanResponderRelease: (_, gestureState) => {
           if (gestureState.dx < -40) {
-            // Snap open
             Animated.spring(pan, {
               toValue: { x: -80, y: 0 },
-              useNativeDriver: false,
-              bounciness: 4,
-            }).start(() => setIsSwiped(true));
+              useNativeDriver: true,
+            }).start();
           } else {
-            // Snap closed
             Animated.spring(pan, {
               toValue: { x: 0, y: 0 },
-              useNativeDriver: false,
-              bounciness: 4,
-            }).start(() => setIsSwiped(false));
+              useNativeDriver: true,
+            }).start();
           }
         },
       }),
-    [pan]
+    [pan],
   );
 
-  const handleCloseSwipe = () => {
+  const closeSwipe = () => {
     Animated.spring(pan, {
       toValue: { x: 0, y: 0 },
-      useNativeDriver: false,
-    }).start(() => setIsSwiped(false));
+      useNativeDriver: true,
+    }).start();
   };
+
+  const [knobAnim] = useState(new Animated.Value(reminder.enabled ? 23 : 3));
+
+  React.useEffect(() => {
+    Animated.timing(knobAnim, {
+      toValue: reminder.enabled ? 23 : 3,
+      duration: 180,
+      useNativeDriver: false,
+    }).start();
+  }, [knobAnim, reminder.enabled]);
 
   return (
     <View style={styles.cardWrapper}>
       {/* Background Delete Action */}
       <View style={styles.deleteBackground}>
         <TouchableOpacity
-          onPress={() => onDelete(reminder.id)}
+          onPress={() => {
+            closeSwipe();
+            onDelete(reminder.id);
+          }}
           accessibilityRole="button"
           accessibilityLabel="Delete reminder"
           style={styles.deleteButtonAction}>
-          <TrashIcon size={20} color="#F2F3F5" />
+          <TrashIcon size={22} color="#FFFFFF" />
           <Text style={styles.deleteButtonText}>Delete</Text>
         </TouchableOpacity>
       </View>
 
-      {/* Foreground Card */}
+      {/* Main Draggable Card */}
       <Animated.View
-        style={[styles.cardContainer, { transform: [{ translateX: pan.x }] }]}
-        {...panResponder.panHandlers}>
-        {/* Top Row: Time Button + Switch */}
+        {...panResponder.panHandlers}
+        style={[
+          styles.cardContainer,
+          {
+            backgroundColor: colors.cardBackground,
+            borderColor: colors.borderSubtle,
+            borderWidth: 1,
+            transform: [{ translateX: pan.x }],
+          },
+        ]}>
+        {/* Row 1: Time, AM/PM, and Toggle Switch */}
         <View style={styles.cardHeaderRow}>
           <TouchableOpacity
-            onPress={() => {
-              if (isSwiped) {
-                handleCloseSwipe();
-              } else {
-                onEditTime(reminder);
-              }
-            }}
+            onPress={() => onEditTime(reminder)}
             accessibilityRole="button"
-            accessibilityLabel={`Change time, ${reminder.time} ${reminder.ampm}`}
+            accessibilityLabel={`Edit time: ${reminder.time} ${reminder.ampm}`}
             style={styles.timeButton}>
-            <Text style={styles.timeText}>
-              {reminder.time}
-              <Text style={styles.ampmText}> {reminder.ampm}</Text>
+            <Text style={[styles.timeText, { color: colors.textPrimary }]}>
+              {reminder.time} <Text style={[styles.ampmText, { color: colors.textSecondary }]}>{reminder.ampm}</Text>
             </Text>
           </TouchableOpacity>
 
-          <View style={styles.switchWrapper}>
-            <TouchableOpacity
-              onPress={() => onToggle(reminder.id)}
-              accessibilityRole="switch"
-              accessibilityState={{ checked: reminder.enabled }}
-              accessibilityLabel={`Reminder at ${reminder.time} ${reminder.ampm}`}
+          {/* Custom Switch Matching Mockup */}
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => onToggle(reminder.id)}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: reminder.enabled }}
+            accessibilityLabel="Toggle reminder"
+            style={styles.switchWrapper}>
+            <View
               style={[
                 styles.switchTrack,
-                { backgroundColor: reminder.enabled ? habitColor : '#3A3D46' },
+                { backgroundColor: reminder.enabled ? '#4CAF50' : colors.buttonBackground },
               ]}>
-              <View
+              <Animated.View
                 style={[
                   styles.switchKnob,
                   {
-                    left: reminder.enabled ? 23 : 3,
-                    backgroundColor: reminder.enabled ? '#F2F3F5' : '#9A9EA8',
+                    left: knobAnim,
+                    backgroundColor: colors.textPrimary,
                   },
                 ]}
               />
-            </TouchableOpacity>
-          </View>
+            </View>
+          </TouchableOpacity>
         </View>
 
-        {/* Bottom Row: 7 Day Chips */}
+        {/* Row 2: 7 Day Selection Chips */}
         <View style={styles.chipsGrid}>
-          {DAY_LETTERS.map((letter, idx) => {
-            const on = reminder.days[idx] === 1;
+          {DAY_LETTERS.map((letter, dayIndex) => {
+            const isSelected = Boolean(reminder.days[dayIndex]);
             return (
               <TouchableOpacity
-                key={`chip-${reminder.id}-${idx}`}
-                onPress={() => onToggleDay(reminder.id, idx)}
-                accessibilityRole="button"
-                accessibilityLabel={DAY_NAMES[idx]}
-                accessibilityState={{ selected: on }}
+                key={`${reminder.id}-day-${dayIndex}`}
+                onPress={() => onToggleDay(reminder.id, dayIndex)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: isSelected }}
+                accessibilityLabel={`${DAY_NAMES[dayIndex]}, ${isSelected ? 'selected' : 'not selected'}`}
                 style={styles.chipTouchable}>
                 <View
                   style={[
                     styles.chipCircle,
-                    on
+                    isSelected
                       ? { backgroundColor: habitColor }
-                      : { backgroundColor: 'rgba(255, 255, 255, 0.08)' },
+                      : { backgroundColor: colors.buttonBackground },
                   ]}>
-                  <Text style={[styles.chipLabel, { color: on ? '#0E0F12' : '#C4C7CF' }]}>
+                  <Text
+                    style={[
+                      styles.chipLabel,
+                      isSelected ? { color: '#0E0F12' } : { color: colors.textSecondary },
+                    ]}>
                     {letter}
                   </Text>
                 </View>
@@ -188,23 +206,35 @@ function ReminderCard({
 
 export function HabitRemindersScreen({ habitId }: HabitRemindersScreenProps) {
   const insets = useSafeAreaInsets();
+  const colors = useThemeColors();
   const { habits, updateHabitReminders, toggleToday } = useHabitsViewModel();
+  const { settings } = useSettingsViewModel();
 
-  const habit = useMemo(() => {
-    return habits.find((h) => h.id === habitId) || habits[0];
-  }, [habits, habitId]);
+  const habit = useMemo(
+    () => habits.find((h) => h.id === habitId) || habits[0],
+    [habits, habitId],
+  );
 
+  const reminders = useMemo(() => habit?.reminders || [], [habit?.reminders]);
   const habitColor = habit?.color || '#4CAF50';
-  const reminders = habit?.reminders || [];
 
-  // Time picker modal state
   const [isTimePickerVisible, setIsTimePickerVisible] = useState(false);
   const [editingReminder, setEditingReminder] = useState<HabitReminder | null>(null);
 
+  // HeroModal states
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [limitReachedVisible, setLimitReachedVisible] = useState(false);
+  const [infoModal, setInfoModal] = useState<{
+    title: string;
+    description: string;
+    heroColor: string;
+  } | null>(null);
+
   const handleToggleReminder = (id: string) => {
+    hapticsService.light();
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     const nextReminders = reminders.map((r) =>
-      r.id === id ? { ...r, enabled: !r.enabled } : r
+      r.id === id ? { ...r, enabled: !r.enabled } : r,
     );
     if (habit) {
       updateHabitReminders(habit.id, nextReminders);
@@ -212,12 +242,15 @@ export function HabitRemindersScreen({ habitId }: HabitRemindersScreenProps) {
   };
 
   const handleToggleDay = (reminderId: string, dayIndex: number) => {
+    hapticsService.light();
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     const nextReminders = reminders.map((r) => {
-      if (r.id !== reminderId) return r;
-      const nextDays = [...r.days];
-      nextDays[dayIndex] = nextDays[dayIndex] === 1 ? 0 : 1;
-      return { ...r, days: nextDays };
+      if (r.id === reminderId) {
+        const nextDays = [...r.days];
+        nextDays[dayIndex] = nextDays[dayIndex] ? 0 : 1;
+        return { ...r, days: nextDays };
+      }
+      return r;
     });
     if (habit) {
       updateHabitReminders(habit.id, nextReminders);
@@ -225,25 +258,29 @@ export function HabitRemindersScreen({ habitId }: HabitRemindersScreenProps) {
   };
 
   const handleDeleteReminder = (id: string) => {
-    Alert.alert('Delete Reminder', 'Are you sure you want to delete this reminder?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: () => {
-          LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-          const nextReminders = reminders.filter((r) => r.id !== id);
-          if (habit) {
-            updateHabitReminders(habit.id, nextReminders);
-          }
-        },
-      },
-    ]);
+    hapticsService.warning();
+    setDeleteConfirmId(id);
+  };
+
+  const handleExecuteDelete = () => {
+    if (!deleteConfirmId) return;
+    hapticsService.success();
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    const nextReminders = reminders.filter((r) => r.id !== deleteConfirmId);
+    if (habit) {
+      updateHabitReminders(habit.id, nextReminders);
+    }
+    setDeleteConfirmId(null);
   };
 
   const handleOpenAdd = () => {
+    hapticsService.light();
+    if (!settings.isPro && reminders.length >= 1) {
+      router.push('/paywall');
+      return;
+    }
     if (reminders.length >= 3) {
-      Alert.alert('Limit Reached', 'You can have a maximum of 3 reminders per habit.');
+      setLimitReachedVisible(true);
       return;
     }
     setEditingReminder(null);
@@ -251,16 +288,22 @@ export function HabitRemindersScreen({ habitId }: HabitRemindersScreenProps) {
   };
 
   const handleOpenEdit = (reminder: HabitReminder) => {
+    hapticsService.light();
     setEditingReminder(reminder);
     setIsTimePickerVisible(true);
   };
 
-  const handleSaveReminder = (time: string, ampm: 'AM' | 'PM', days: number[]) => {
+  const handleSaveReminder = (time: string, ampm: 'AM' | 'PM', days: number[], seconds?: number) => {
+    hapticsService.success();
+    if (!editingReminder && !settings.isPro && reminders.length >= 1) {
+      router.push('/paywall');
+      return;
+    }
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     let nextReminders: HabitReminder[];
     if (editingReminder) {
       nextReminders = reminders.map((r) =>
-        r.id === editingReminder.id ? { ...r, time, ampm, days } : r
+        r.id === editingReminder.id ? { ...r, time, ampm, days, seconds: seconds !== undefined ? seconds : r.seconds } : r
       );
     } else {
       const newReminder: HabitReminder = {
@@ -269,6 +312,7 @@ export function HabitRemindersScreen({ habitId }: HabitRemindersScreenProps) {
         ampm,
         days,
         enabled: true,
+        seconds: seconds || 0,
       };
       nextReminders = [...reminders, newReminder];
     }
@@ -276,47 +320,52 @@ export function HabitRemindersScreen({ habitId }: HabitRemindersScreenProps) {
     if (habit) {
       updateHabitReminders(habit.id, nextReminders);
     }
+    setIsTimePickerVisible(false);
   };
 
   const todayStr = getTodayISODate();
-  const isDoneToday = Boolean(habit?.completedDates[todayStr]);
+  const isDoneToday = Boolean(habit?.completedDates?.[todayStr]);
 
   const handleMarkDone = () => {
     if (habit) {
+      hapticsService.success();
       toggleToday(habit.id);
-      Alert.alert(
-        isDoneToday ? 'Marked Not Done' : 'Completed!',
-        isDoneToday
+      setInfoModal({
+        title: isDoneToday ? 'Marked Not Done' : 'Completed!',
+        description: isDoneToday
           ? `Marked "${habit.name}" as not completed for today.`
           : `Great job! "${habit.name}" is marked as done for today.`,
-        [{ text: 'OK' }]
-      );
+        heroColor: isDoneToday ? '#F59E0B' : '#10B981',
+      });
     }
   };
 
   const handleSnooze = () => {
-    Alert.alert('Reminder Snoozed', `We'll remind you about "${habit?.name}" in 1 hour.`, [
-      { text: 'OK' },
-    ]);
+    hapticsService.light();
+    setInfoModal({
+      title: 'Reminder Snoozed',
+      description: `We'll remind you about "${habit?.name}" in 1 hour.`,
+      heroColor: '#3B82F6',
+    });
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <View style={styles.container}>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
         {/* Top Header */}
         <View style={styles.header}>
           <TouchableOpacity
             onPress={() => router.back()}
             accessibilityRole="button"
             accessibilityLabel="Back"
-            style={styles.backButton}>
-            <ChevronLeftIcon size={22} color="#F2F3F5" />
+            style={[styles.backButton, { backgroundColor: colors.buttonBackground }]}>
+            <ChevronLeftIcon size={22} color={colors.textPrimary} />
           </TouchableOpacity>
           <View style={styles.headerTitleGroup}>
-            <Text style={styles.headerSubtitle} numberOfLines={1}>
+            <Text style={[styles.headerSubtitle, { color: colors.textSecondary }]} numberOfLines={1}>
               {habit?.name || 'Habit'}
             </Text>
-            <Text style={styles.headerTitle}>Reminders</Text>
+            <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Reminders</Text>
           </View>
         </View>
 
@@ -351,34 +400,35 @@ export function HabitRemindersScreen({ habitId }: HabitRemindersScreenProps) {
             accessibilityLabel="Add reminder"
             style={[
               styles.addReminderButton,
+              { borderColor: colors.borderInactive },
               reminders.length >= 3 && { opacity: 0.4 },
             ]}>
-            <PlusIcon size={18} strokeWidth={2.2} color="#F2F3F5" />
-            <Text style={styles.addReminderText}>Add reminder</Text>
+            <PlusIcon size={18} strokeWidth={2.2} color={colors.textPrimary} />
+            <Text style={[styles.addReminderText, { color: colors.textPrimary }]}>Add reminder</Text>
           </TouchableOpacity>
 
           {/* Subtitle / Counter */}
-          <Text style={styles.usageCounterText}>
+          <Text style={[styles.usageCounterText, { color: colors.textSecondary }]}>
             {reminders.length} of 3 reminders used. Swipe a row left to delete it.
           </Text>
 
           {/* HOW IT LOOKS Section */}
-          <Text style={styles.howItLooksLabel}>HOW IT LOOKS</Text>
-          <View style={styles.previewNotificationCard}>
+          <Text style={[styles.howItLooksLabel, { color: colors.textSecondary }]}>HOW IT LOOKS</Text>
+          <View style={[styles.previewNotificationCard, { backgroundColor: colors.cardBackground, borderColor: colors.borderSubtle, borderWidth: 1 }]}>
             {/* Header with App Tile Icon */}
             <View style={styles.previewHeaderRow}>
-              <View style={styles.appIconTileContainer}>
-                <View style={[styles.tileSquare, { backgroundColor: '#0E0F12' }]} />
+              <View style={[styles.appIconTileContainer, { backgroundColor: colors.isDark ? '#F2F3F5' : '#121418' }]}>
+                <View style={[styles.tileSquare, { backgroundColor: colors.isDark ? '#0E0F12' : '#E2E5EA' }]} />
                 <View style={[styles.tileSquare, { backgroundColor: habitColor }]} />
                 <View style={[styles.tileSquare, { backgroundColor: habitColor }]} />
-                <View style={[styles.tileSquare, { backgroundColor: '#0E0F12' }]} />
+                <View style={[styles.tileSquare, { backgroundColor: colors.isDark ? '#0E0F12' : '#E2E5EA' }]} />
               </View>
-              <Text style={styles.previewAppBrandText}>Tilestreak · now</Text>
+              <Text style={[styles.previewAppBrandText, { color: colors.textSecondary }]}>Tilestreak · now</Text>
             </View>
 
             {/* Notification Title & Body */}
-            <Text style={styles.previewHabitTitle}>{habit?.name || 'Read 20 pages'}</Text>
-            <Text style={styles.previewHabitBody}>Time for {habit?.name || 'Read 20 pages'}</Text>
+            <Text style={[styles.previewHabitTitle, { color: colors.textPrimary }]}>{habit?.name || 'Read 20 pages'}</Text>
+            <Text style={[styles.previewHabitBody, { color: colors.textSecondary }]}>Time for {habit?.name || 'Read 20 pages'}</Text>
 
             {/* Notification Actions */}
             <View style={styles.previewActionsRow}>
@@ -386,8 +436,8 @@ export function HabitRemindersScreen({ habitId }: HabitRemindersScreenProps) {
                 onPress={handleMarkDone}
                 accessibilityRole="button"
                 accessibilityLabel="Mark done"
-                style={styles.previewActionButton}>
-                <Text style={styles.previewActionText}>
+                style={[styles.previewActionButton, { backgroundColor: colors.buttonBackground }]}>
+                <Text style={[styles.previewActionText, { color: colors.textPrimary }]}>
                   {isDoneToday ? 'Completed ✓' : 'Mark done'}
                 </Text>
               </TouchableOpacity>
@@ -395,8 +445,8 @@ export function HabitRemindersScreen({ habitId }: HabitRemindersScreenProps) {
                 onPress={handleSnooze}
                 accessibilityRole="button"
                 accessibilityLabel="Snooze 1h"
-                style={styles.previewActionButton}>
-                <Text style={styles.previewActionText}>Snooze 1h</Text>
+                style={[styles.previewActionButton, { backgroundColor: colors.buttonBackground }]}>
+                <Text style={[styles.previewActionText, { color: colors.textPrimary }]}>Snooze 1h</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -406,12 +456,65 @@ export function HabitRemindersScreen({ habitId }: HabitRemindersScreenProps) {
         <TimePickerSheet
           visible={isTimePickerVisible}
           initialTime={editingReminder?.time || '7:30'}
-          initialAmPm={editingReminder?.ampm || 'AM'}
+          initialAmpm={editingReminder?.ampm || 'AM'}
+          initialSeconds={editingReminder?.seconds}
           initialDays={editingReminder?.days || [1, 1, 1, 1, 1, 0, 0]}
           habitColor={habitColor}
           onClose={() => setIsTimePickerVisible(false)}
           onSave={handleSaveReminder}
         />
+
+        {/* Delete Reminder Hero Modal */}
+        <HeroModal
+          visible={Boolean(deleteConfirmId)}
+          onClose={() => setDeleteConfirmId(null)}
+          heroColor="#EF4444"
+          tagText="DELETE REMINDER"
+          icon={<TrashIcon size={32} color="#FFFFFF" strokeWidth={2} />}
+          title="Delete Reminder?"
+          description="You won't receive notification reminders at this scheduled time."
+          primaryButton={{
+            text: 'Delete',
+            variant: 'danger',
+            onPress: handleExecuteDelete,
+          }}
+          secondaryButton={{
+            text: 'Cancel',
+            onPress: () => setDeleteConfirmId(null),
+          }}
+        />
+
+        {/* Limit Reached Hero Modal */}
+        <HeroModal
+          visible={limitReachedVisible}
+          onClose={() => setLimitReachedVisible(false)}
+          heroColor="#F59E0B"
+          tagText="LIMIT REACHED"
+          icon={<BellIcon size={32} color="#FFFFFF" strokeWidth={2} />}
+          title="Maximum Reminders"
+          description="You can have up to 3 daily reminders per habit."
+          primaryButton={{
+            text: 'Got It',
+            onPress: () => setLimitReachedVisible(false),
+          }}
+        />
+
+        {/* Action Info Hero Modal */}
+        {infoModal && (
+          <HeroModal
+            visible={Boolean(infoModal)}
+            onClose={() => setInfoModal(null)}
+            heroColor={infoModal.heroColor}
+            tagText="NOTIFICATION"
+            icon={<ClockIcon size={32} color="#FFFFFF" strokeWidth={2} />}
+            title={infoModal.title}
+            description={infoModal.description}
+            primaryButton={{
+              text: 'OK',
+              onPress: () => setInfoModal(null),
+            }}
+          />
+        )}
       </View>
     </SafeAreaView>
   );
@@ -420,11 +523,9 @@ export function HabitRemindersScreen({ habitId }: HabitRemindersScreenProps) {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#0E0F12',
   },
   container: {
     flex: 1,
-    backgroundColor: '#0E0F12',
     paddingHorizontal: 16,
   },
   header: {
@@ -439,7 +540,6 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#1A1C21',
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -451,13 +551,11 @@ const styles = StyleSheet.create({
   headerSubtitle: {
     fontSize: 12,
     fontWeight: '500',
-    color: '#9A9EA8',
     lineHeight: 14,
   },
   headerTitle: {
     fontSize: 18,
     fontWeight: '600',
-    color: '#F2F3F5',
     lineHeight: 22,
   },
   scrollArea: {
@@ -496,7 +594,6 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   cardContainer: {
-    backgroundColor: '#1A1C21',
     borderRadius: 16,
     paddingHorizontal: 16,
     paddingTop: 14,
@@ -515,13 +612,11 @@ const styles = StyleSheet.create({
     fontSize: 30,
     fontWeight: '700',
     letterSpacing: -0.5,
-    color: '#F2F3F5',
     lineHeight: 44,
   },
   ampmText: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#9A9EA8',
   },
   switchWrapper: {
     justifyContent: 'center',
@@ -568,7 +663,6 @@ const styles = StyleSheet.create({
     height: 52,
     borderRadius: 14,
     borderWidth: 1.5,
-    borderColor: '#626672',
     borderStyle: 'dashed',
     backgroundColor: 'transparent',
     flexDirection: 'row',
@@ -579,25 +673,21 @@ const styles = StyleSheet.create({
   addReminderText: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#F2F3F5',
   },
   usageCounterText: {
     marginHorizontal: 4,
     marginTop: 8,
     fontSize: 12,
     fontWeight: '500',
-    color: '#9A9EA8',
   },
   howItLooksLabel: {
     marginTop: 22,
     fontSize: 12,
     fontWeight: '600',
     letterSpacing: 0.6,
-    color: '#9A9EA8',
   },
   previewNotificationCard: {
     marginTop: 8,
-    backgroundColor: '#1A1C21',
     borderRadius: 18,
     paddingHorizontal: 16,
     paddingVertical: 14,
@@ -611,7 +701,6 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: 5,
-    backgroundColor: '#F2F3F5',
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 2,
@@ -627,18 +716,16 @@ const styles = StyleSheet.create({
   previewAppBrandText: {
     fontSize: 12,
     fontWeight: '500',
-    color: '#9A9EA8',
   },
   previewHabitTitle: {
     marginTop: 8,
     fontSize: 15,
     fontWeight: '600',
-    color: '#F2F3F5',
   },
   previewHabitBody: {
     fontSize: 14,
-    color: '#C4C7CF',
     lineHeight: 20,
+    marginTop: 2,
   },
   previewActionsRow: {
     marginTop: 10,
@@ -649,13 +736,11 @@ const styles = StyleSheet.create({
     height: 44,
     paddingHorizontal: 16,
     borderRadius: 12,
-    backgroundColor: '#2A2D34',
     alignItems: 'center',
     justifyContent: 'center',
   },
   previewActionText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#F2F3F5',
   },
 });

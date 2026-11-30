@@ -16,7 +16,7 @@ export class TileMatrixBuilderService {
    * The matrix ends with the current week.
    */
   public static build(
-    habit: Habit,
+    habit?: Habit | null,
     weeksCount: number = TileMatrixBuilderService.DEFAULT_WEEKS_COUNT,
     referenceDate: Date = new Date()
   ): TileColumn[] {
@@ -29,6 +29,8 @@ export class TileMatrixBuilderService {
     const firstWeekMonday = addDays(currentWeekMonday, -(weeksCount - 1) * 7);
 
     const columns: TileColumn[] = [];
+    const completedDates = habit?.completedDates || {};
+    const frozenDates = habit?.frozenDates || {};
 
     for (let w = 0; w < weeksCount; w++) {
       const weekStart = addDays(firstWeekMonday, w * 7);
@@ -42,7 +44,8 @@ export class TileMatrixBuilderService {
         const dayOfWeek = getMondayFirstDayOfWeek(cellDate);
         const isToday = isSameDay(cellDate, today);
         const isFuture = cellDate.getTime() > today.getTime();
-        const isCompleted = isFuture ? false : Boolean(habit.completedDates[dateString]);
+        const isCompleted = isFuture ? false : Boolean(completedDates[dateString]);
+        const isFrozen = isFuture ? false : Boolean(frozenDates[dateString]);
 
         column.push({
           dateString,
@@ -50,6 +53,7 @@ export class TileMatrixBuilderService {
           isToday,
           isFuture,
           isCompleted,
+          isFrozen,
         });
       }
 

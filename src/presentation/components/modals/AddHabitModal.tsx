@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import { router } from 'expo-router';
+import React, { useMemo, useState } from 'react';
 import {
   Modal,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   TouchableOpacity,
@@ -10,17 +12,26 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Habit, HabitIconType } from '../../../core/domain/models/habit.model';
+import {
+  getTodayISODate,
+  parseISODate,
+} from '../../../core/services/date.utils';
 import { CreateHabitDTO } from '../../../core/use-cases/create-habit.use-case';
 import { UpdateHabitDTO } from '../../../core/use-cases/update-habit.use-case';
 import { HabitColorPalettes, ThemeColors } from '../../theme/colors';
+import { useThemeColors } from '../../theme/ThemeContext';
+import { useSettingsViewModel } from '../../hooks/useSettingsViewModel';
 import {
   ChevronRightIcon,
+  ClockIcon,
   CloseIcon,
   MinusIcon,
   PlusIcon,
   RenderHabitIcon,
 } from '../common/SvgIcons';
+import { CalendarDatePickerSheet } from './CalendarDatePickerSheet';
 import { IconPickerSheet } from './IconPickerSheet';
+import { TimePickerSheet } from './TimePickerSheet';
 
 interface AddHabitModalProps {
   visible: boolean;
@@ -30,24 +41,34 @@ interface AddHabitModalProps {
   onUpdate?: (dto: UpdateHabitDTO) => void;
 }
 
-const REMINDER_OPTIONS = [
-  { label: '1 reminder, 9:00 PM', value: '21:00' },
-  { label: '1 reminder, 8:00 AM', value: '08:00' },
-  { label: '1 reminder, 12:00 PM', value: '12:00' },
-  { label: '1 reminder, 6:00 PM', value: '18:00' },
-  { label: 'Off', value: undefined },
-];
+export function AddHabitModal(props: AddHabitModalProps) {
+  return (
+    <Modal
+      visible={props.visible}
+      animationType="slide"
+      presentationStyle="fullScreen"
+      onRequestClose={props.onClose}>
+      {props.visible ? (
+        <AddHabitFormContent
+          key={props.habitToEdit?.id ?? 'create-new-habit'}
+          {...props}
+        />
+      ) : null}
+    </Modal>
+  );
+}
 
-export function AddHabitModal({
-  visible,
+function AddHabitFormContent({
   onClose,
   onSubmit,
   habitToEdit,
   onUpdate,
 }: AddHabitModalProps) {
+  const colors = useThemeColors();
+  const { settings } = useSettingsViewModel();
   const isEditing = Boolean(habitToEdit);
-  const [name, setName] = useState(habitToEdit?.name ?? 'Read 20 pages');
-  const [description, setDescription] = useState(habitToEdit?.description ?? 'Before bed');
+  const [name, setName] = useState(habitToEdit?.name ?? '');
+  const [description, setDescription] = useState(habitToEdit?.description ?? '');
   const [selectedIcon, setSelectedIcon] = useState<HabitIconType>(habitToEdit?.icon ?? 'book');
   const [selectedColor, setSelectedColor] = useState(
     habitToEdit
@@ -62,23 +83,92 @@ export function AddHabitModal({
   const [isIconPickerOpen, setIsIconPickerOpen] = useState(false);
   const [isNameFocused, setIsNameFocused] = useState(false);
   const [isDescFocused, setIsDescFocused] = useState(false);
-  const [reminderIndex, setReminderIndex] = useState(
-    habitToEdit?.reminderTime
-      ? Math.max(0, REMINDER_OPTIONS.findIndex((r) => r.value === habitToEdit.reminderTime))
-      : 0,
+
+  // Start Date state
+  const [startDate, setStartDate] = useState<string>(
+    habitToEdit?.startDate ?? getTodayISODate()
+  );
+  const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
+
+  // Reminders state
+  const [reminderTime, setReminderTime] = useState<string | undefined>(
+    habitToEdit?.reminderTime ?? '21:00'
+  );
+  const [reminderDays, setReminderDays] = useState<number[]>(
+    habitToEdit?.reminders?.[0]?.days ?? [1, 1, 1, 1, 1, 1, 1]
+  );
+  const [isReminderPickerOpen, setIsReminderPickerOpen] = useState(false);
+
+  // Focus Session state
+  const [focusEnabled, setFocusEnabled] = useState(
+    habitToEdit?.focusConfig?.enabled ?? false
+  );
+  const [focusMinutes, setFocusMinutes] = useState(
+    habitToEdit?.focusConfig?.minutes ?? 60
+  );
+  const [focusAllowQuit, setFocusAllowQuit] = useState(
+    habitToEdit?.focusConfig?.allowQuit ?? true
+  );
+  const [minMinutesForCredit, setMinMinutesForCredit] = useState<number | null>(
+    habitToEdit?.focusConfig?.minMinutesForCredit ?? null
   );
 
-  // Formatted date e.g. "25 Oct 2026"
-  const formattedStartDate = new Date().toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
+  const formattedStartDate = useMemo(() => {
+    try {
+      const d = parseISODate(startDate);
+      const todayStr = getTodayISODate();
+      if (startDate === todayStr) {
+        return `Today, ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
+      }
+      return d.toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      });
+    } catch {
+      return startDate;
+    }
+  }, [startDate]);
+
+  const formattedReminderText = useMemo(() => {
+    if (!reminderTime) return 'Off';
+    const parts = reminderTime.split(':');
+    const hNum = parseInt(parts[0], 10);
+    if (isNaN(hNum)) return reminderTime;
+    const mStr = parts[1] || '00';
+    const sNum = parts[2] ? parseInt(parts[2], 10) : 0;
+    const sStr = sNum > 0 ? `:${String(sNum).padStart(2, '0')}` : '';
+    const ampm = hNum >= 12 ? 'PM' : 'AM';
+    const displayH = hNum === 0 ? 12 : hNum > 12 ? hNum - 12 : hNum;
+    return `1 reminder, ${displayH}:${mStr}${sStr} ${ampm}`;
+  }, [reminderTime]);
 
   const getSubtitleText = () => {
-    if (goalType === 'Daily') return 'Daily, starts today';
-    if (goalType === 'Weekly') return `${timesPerWeek} per week, starts today`;
-    return `${timesPerMonth} per month, starts today`;
+    const isStartToday = startDate === getTodayISODate();
+    const startSuffix = isStartToday ? 'starts today' : `starts ${formattedStartDate}`;
+    if (goalType === 'Daily') return `Daily, ${startSuffix}`;
+    if (goalType === 'Weekly') return `${timesPerWeek} per week, ${startSuffix}`;
+    return `${timesPerMonth} per month, ${startSuffix}`;
+  };
+
+  const handleSaveReminder = (
+    time: string,
+    ampm: 'AM' | 'PM',
+    days: number[],
+    seconds?: number
+  ) => {
+    const [hStr, mStr] = time.split(':');
+    let hNum = parseInt(hStr, 10);
+    if (ampm === 'PM' && hNum < 12) hNum += 12;
+    if (ampm === 'AM' && hNum === 12) hNum = 0;
+    const sNum = seconds !== undefined ? seconds : 0;
+    const time24 = `${String(hNum).padStart(2, '0')}:${mStr || '00'}:${String(sNum).padStart(2, '0')}`;
+    setReminderTime(time24);
+    setReminderDays(days);
+  };
+
+  const handleTurnOffReminder = () => {
+    setReminderTime(undefined);
   };
 
   const handleSave = () => {
@@ -94,6 +184,34 @@ export function AddHabitModal({
       };
     }
 
+    const focusConfig = focusEnabled && settings.isPro
+      ? {
+          enabled: true,
+          minutes: focusMinutes,
+          allowQuit: focusAllowQuit,
+          quitDelaySeconds: 30,
+          minMinutesForCredit,
+        }
+      : undefined;
+
+    const reminders = reminderTime
+      ? [
+          {
+            id: `rem_${Date.now()}`,
+            time: (() => {
+              const [h, m] = reminderTime.split(':');
+              const hNum = parseInt(h, 10);
+              const displayH = hNum === 0 ? 12 : hNum > 12 ? hNum - 12 : hNum;
+              return `${displayH}:${m || '00'}`;
+            })(),
+            ampm: (parseInt(reminderTime.split(':')[0], 10) >= 12 ? 'PM' : 'AM') as 'AM' | 'PM',
+            days: reminderDays,
+            enabled: true,
+            seconds: reminderTime.split(':')[2] ? parseInt(reminderTime.split(':')[2], 10) : 0,
+          },
+        ]
+      : [];
+
     if (isEditing && habitToEdit && onUpdate) {
       onUpdate({
         id: habitToEdit.id,
@@ -103,7 +221,9 @@ export function AddHabitModal({
         tintColor: selectedColor.tint,
         icon: selectedIcon,
         frequency,
-        reminderTime: REMINDER_OPTIONS[reminderIndex].value,
+        reminderTime,
+        reminders,
+        focusConfig,
       });
     } else {
       onSubmit({
@@ -113,8 +233,10 @@ export function AddHabitModal({
         tintColor: selectedColor.tint,
         icon: selectedIcon,
         frequency,
-        startDate: new Date().toISOString().split('T')[0],
-        reminderTime: REMINDER_OPTIONS[reminderIndex].value,
+        startDate,
+        reminderTime,
+        reminders,
+        focusConfig,
       });
     }
 
@@ -122,24 +244,19 @@ export function AddHabitModal({
   };
 
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      presentationStyle="fullScreen"
-      onRequestClose={onClose}>
-      <SafeAreaView style={styles.safeArea}>
-        <View style={styles.container}>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]}>
+        <View style={[styles.container, { backgroundColor: colors.background }]}>
           {/* Top Header */}
           <View style={styles.topHeader}>
             <TouchableOpacity
               onPress={onClose}
               accessibilityRole="button"
               accessibilityLabel="Close"
-              style={styles.closeButton}>
-              <CloseIcon size={20} color={ThemeColors.textPrimary} />
+              style={[styles.closeButton, { backgroundColor: colors.buttonBackground }]}>
+              <CloseIcon size={20} color={colors.textPrimary} />
             </TouchableOpacity>
 
-            <Text style={styles.headerTitle}>{isEditing ? 'Edit habit' : 'New habit'}</Text>
+            <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>{isEditing ? 'Edit habit' : 'New habit'}</Text>
 
             <TouchableOpacity
               onPress={handleSave}
@@ -148,9 +265,10 @@ export function AddHabitModal({
               accessibilityLabel="Save habit"
               style={[
                 styles.saveButton,
+                { backgroundColor: colors.fabBackground },
                 !name.trim() && styles.saveButtonDisabled,
               ]}>
-              <Text style={styles.saveButtonText}>Save</Text>
+              <Text style={[styles.saveButtonText, { color: colors.fabIcon }]}>Save</Text>
             </TouchableOpacity>
           </View>
 
@@ -160,7 +278,7 @@ export function AddHabitModal({
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}>
             {/* Live Preview Card */}
-            <View style={styles.previewCard}>
+            <View style={[styles.previewCard, { backgroundColor: colors.cardBackground, borderColor: colors.borderSubtle, borderWidth: 1 }]}>
               <View
                 style={[
                   styles.previewIconCircle,
@@ -173,10 +291,10 @@ export function AddHabitModal({
                 />
               </View>
               <View style={styles.previewTextCol}>
-                <Text style={styles.previewName} numberOfLines={1}>
+                <Text style={[styles.previewName, { color: colors.textPrimary }]} numberOfLines={1}>
                   {name.trim() || 'Habit name'}
                 </Text>
-                <Text style={styles.previewSubtitle}>{getSubtitleText()}</Text>
+                <Text style={[styles.previewSubtitle, { color: colors.textSecondary }]}>{getSubtitleText()}</Text>
               </View>
               <Text style={styles.previewBadge}>PREVIEW</Text>
             </View>
@@ -184,21 +302,22 @@ export function AddHabitModal({
             {/* Name Input */}
             <View style={styles.inputSection}>
               <View style={styles.labelRow}>
-                <Text style={styles.fieldLabel}>Name</Text>
-                <Text style={styles.counterLabel}>{name.length}/40</Text>
+                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Name</Text>
+                <Text style={[styles.counterLabel, { color: colors.textSecondary }]}>{name.length}/40</Text>
               </View>
               <TextInput
                 style={[
                   styles.input,
+                  { backgroundColor: colors.cardBackground, color: colors.textPrimary },
                   isNameFocused
                     ? { borderColor: selectedColor.color, borderWidth: 2 }
-                    : { borderColor: '#2F323A', borderWidth: 1 },
+                    : { borderColor: colors.borderSubtle, borderWidth: 1 },
                 ]}
                 value={name}
                 onChangeText={setName}
                 maxLength={40}
                 placeholder="e.g. Read 20 pages"
-                placeholderTextColor="#686C78"
+                placeholderTextColor={colors.textMuted}
                 onFocus={() => setIsNameFocused(true)}
                 onBlur={() => setIsNameFocused(false)}
               />
@@ -206,18 +325,19 @@ export function AddHabitModal({
 
             {/* Description Input (Optional) */}
             <View style={styles.inputSection}>
-              <Text style={styles.fieldLabel}>Description (optional)</Text>
+              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Description (optional)</Text>
               <TextInput
                 style={[
                   styles.input,
+                  { backgroundColor: colors.cardBackground, color: colors.textPrimary },
                   isDescFocused
                     ? { borderColor: selectedColor.color, borderWidth: 2 }
-                    : { borderColor: '#2F323A', borderWidth: 1 },
+                    : { borderColor: colors.borderSubtle, borderWidth: 1 },
                 ]}
                 value={description}
                 onChangeText={setDescription}
                 placeholder="Before bed"
-                placeholderTextColor="#686C78"
+                placeholderTextColor={colors.textMuted}
                 onFocus={() => setIsDescFocused(true)}
                 onBlur={() => setIsDescFocused(false)}
               />
@@ -227,13 +347,14 @@ export function AddHabitModal({
             <View style={styles.iconAndColorRow}>
               {/* Icon Picker Trigger */}
               <View style={styles.iconCol}>
-                <Text style={styles.fieldLabel}>Icon</Text>
+                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Icon</Text>
                 <TouchableOpacity
                   onPress={() => setIsIconPickerOpen((prev) => !prev)}
                   accessibilityRole="button"
                   accessibilityLabel="Choose icon"
                   style={[
                     styles.iconBigButton,
+                    { backgroundColor: colors.cardBackground, borderColor: colors.borderSubtle },
                     isIconPickerOpen && { borderColor: selectedColor.color },
                   ]}>
                   <RenderHabitIcon
@@ -279,8 +400,8 @@ export function AddHabitModal({
 
             {/* Goal / Frequency Segmented Control */}
             <View style={styles.goalSection}>
-              <Text style={styles.fieldLabel}>Goal</Text>
-              <View style={styles.segmentedContainer}>
+              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Goal</Text>
+              <View style={[styles.segmentedContainer, { backgroundColor: colors.buttonBackground }]}>
                 {(['Daily', 'Weekly', 'Monthly'] as const).map((tab) => {
                   const isActive = goalType === tab;
                   return (
@@ -289,12 +410,13 @@ export function AddHabitModal({
                       onPress={() => setGoalType(tab)}
                       style={[
                         styles.segmentTab,
-                        isActive && styles.segmentTabActive,
+                        isActive && [styles.segmentTabActive, { backgroundColor: colors.isDark ? '#F2F3F5' : '#121418' }],
                       ]}>
                       <Text
                         style={[
                           styles.segmentTabText,
-                          isActive && styles.segmentTabTextActive,
+                          { color: colors.textSecondary },
+                          isActive && [styles.segmentTabTextActive, { color: colors.isDark ? '#0E0F12' : '#FFFFFF' }],
                         ]}>
                         {tab}
                       </Text>
@@ -305,42 +427,42 @@ export function AddHabitModal({
 
               {/* Stepper Counter for Weekly / Monthly */}
               {goalType === 'Weekly' && (
-                <View style={styles.stepperCard}>
-                  <Text style={styles.stepperTitle}>Times per week</Text>
+                <View style={[styles.stepperCard, { backgroundColor: colors.cardBackground, borderColor: colors.borderSubtle, borderWidth: 1 }]}>
+                  <Text style={[styles.stepperTitle, { color: colors.textPrimary }]}>Times per week</Text>
                   <View style={styles.stepperControls}>
                     <TouchableOpacity
                       onPress={() => setTimesPerWeek((p) => Math.max(1, p - 1))}
                       accessibilityLabel="Decrease times per week"
-                      style={styles.stepButton}>
-                      <MinusIcon size={18} color={ThemeColors.textPrimary} />
+                      style={[styles.stepButton, { backgroundColor: colors.buttonBackground }]}>
+                      <MinusIcon size={18} color={colors.textPrimary} />
                     </TouchableOpacity>
-                    <Text style={styles.stepValue}>{timesPerWeek}</Text>
+                    <Text style={[styles.stepValue, { color: colors.textPrimary }]}>{timesPerWeek}</Text>
                     <TouchableOpacity
                       onPress={() => setTimesPerWeek((p) => Math.min(7, p + 1))}
                       accessibilityLabel="Increase times per week"
-                      style={styles.stepButton}>
-                      <PlusIcon size={18} color={ThemeColors.textPrimary} strokeWidth={2.4} />
+                      style={[styles.stepButton, { backgroundColor: colors.buttonBackground }]}>
+                      <PlusIcon size={18} color={colors.textPrimary} strokeWidth={2.4} />
                     </TouchableOpacity>
                   </View>
                 </View>
               )}
 
               {goalType === 'Monthly' && (
-                <View style={styles.stepperCard}>
-                  <Text style={styles.stepperTitle}>Times per month</Text>
+                <View style={[styles.stepperCard, { backgroundColor: colors.cardBackground, borderColor: colors.borderSubtle, borderWidth: 1 }]}>
+                  <Text style={[styles.stepperTitle, { color: colors.textPrimary }]}>Times per month</Text>
                   <View style={styles.stepperControls}>
                     <TouchableOpacity
                       onPress={() => setTimesPerMonth((p) => Math.max(1, p - 1))}
                       accessibilityLabel="Decrease times per month"
-                      style={styles.stepButton}>
-                      <MinusIcon size={18} color={ThemeColors.textPrimary} />
+                      style={[styles.stepButton, { backgroundColor: colors.buttonBackground }]}>
+                      <MinusIcon size={18} color={colors.textPrimary} />
                     </TouchableOpacity>
-                    <Text style={styles.stepValue}>{timesPerMonth}</Text>
+                    <Text style={[styles.stepValue, { color: colors.textPrimary }]}>{timesPerMonth}</Text>
                     <TouchableOpacity
                       onPress={() => setTimesPerMonth((p) => Math.min(31, p + 1))}
                       accessibilityLabel="Increase times per month"
-                      style={styles.stepButton}>
-                      <PlusIcon size={18} color={ThemeColors.textPrimary} strokeWidth={2.4} />
+                      style={[styles.stepButton, { backgroundColor: colors.buttonBackground }]}>
+                      <PlusIcon size={18} color={colors.textPrimary} strokeWidth={2.4} />
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -348,34 +470,186 @@ export function AddHabitModal({
             </View>
 
             {/* Options List: Start Date & Reminders */}
-            <View style={styles.optionsList}>
+            <View style={[styles.optionsList, { backgroundColor: colors.cardBackground, borderColor: colors.borderSubtle, borderWidth: 1 }]}>
               <TouchableOpacity
+                onPress={() => setIsDatePickerOpen(true)}
                 accessibilityRole="button"
+                accessibilityLabel="Select start date"
                 style={styles.optionRow}>
-                <Text style={styles.optionLabel}>Start date</Text>
+                <Text style={[styles.optionLabel, { color: colors.textPrimary }]}>Start date</Text>
                 <View style={styles.optionValueRow}>
-                  <Text style={styles.optionValueText}>{formattedStartDate}</Text>
-                  <ChevronRightIcon size={18} color={ThemeColors.textSecondary} />
+                  <Text style={[styles.optionValueText, { color: colors.textSecondary }]}>{formattedStartDate}</Text>
+                  <ChevronRightIcon size={18} color={colors.textSecondary} />
                 </View>
               </TouchableOpacity>
 
               <TouchableOpacity
-                onPress={() =>
-                  setReminderIndex((prev) => (prev + 1) % REMINDER_OPTIONS.length)
-                }
+                onPress={() => setIsReminderPickerOpen(true)}
                 accessibilityRole="button"
-                accessibilityLabel="Change reminder"
-                style={styles.optionRow}>
-                <Text style={styles.optionLabel}>Reminders</Text>
+                accessibilityLabel="Set reminder schedule"
+                style={[styles.optionRow, { borderTopWidth: 1, borderTopColor: colors.borderSubtle }]}>
+                <Text style={[styles.optionLabel, { color: colors.textPrimary }]}>Reminders</Text>
                 <View style={styles.optionValueRow}>
-                  <Text style={styles.optionValueText}>
-                    {REMINDER_OPTIONS[reminderIndex].label}
-                  </Text>
-                  <ChevronRightIcon size={18} color={ThemeColors.textSecondary} />
+                  <Text style={[styles.optionValueText, { color: colors.textSecondary }]}>{formattedReminderText}</Text>
+                  <ChevronRightIcon size={18} color={colors.textSecondary} />
                 </View>
               </TouchableOpacity>
             </View>
+
+            {/* Focus Session Configuration */}
+            <View style={[styles.focusSection, { backgroundColor: colors.cardBackground, borderColor: colors.borderSubtle, borderWidth: 1 }]}>
+              <View style={styles.focusHeaderRow}>
+                <View style={styles.focusTitleRow}>
+                  <View
+                    style={[
+                      styles.focusIconWrap,
+                      {
+                        backgroundColor: focusEnabled ? selectedColor.tint : '#202227',
+                      },
+                    ]}>
+                    <ClockIcon
+                      size={18}
+                      color={focusEnabled ? selectedColor.color : ThemeColors.textSecondary}
+                    />
+                  </View>
+                  <TouchableOpacity
+                    activeOpacity={settings.isPro ? 1 : 0.7}
+                    onPress={() => {
+                      if (!settings.isPro) router.push('/paywall');
+                    }}>
+                    <View style={styles.focusTitleBadgeRow}>
+                      <Text style={[styles.focusTitle, { color: colors.textPrimary }]}>Focus session</Text>
+                      <View style={[styles.proBadge, { backgroundColor: selectedColor.tint }]}>
+                        <Text style={[styles.proBadgeText, { color: selectedColor.color }]}>PRO</Text>
+                      </View>
+                    </View>
+                    <Text style={[styles.focusSubtitle, { color: colors.textSecondary }]}>
+                      Timed session fills habit tile upon completion
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+                <Switch
+                  value={focusEnabled && settings.isPro}
+                  onValueChange={(val) => {
+                    if (val && !settings.isPro) {
+                      router.push('/paywall');
+                      return;
+                    }
+                    setFocusEnabled(val);
+                  }}
+                  trackColor={{ false: colors.buttonBackground, true: selectedColor.color }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
+
+              {focusEnabled && (
+                <View style={styles.focusDetails}>
+                  <Text style={[styles.focusSubLabel, { color: colors.textSecondary }]}>Session length</Text>
+                  <View style={styles.durationPresetsGrid}>
+                    {[15, 25, 45, 60, 90, 120].map((mins) => {
+                      const isSel = focusMinutes === mins;
+                      return (
+                        <TouchableOpacity
+                          key={mins}
+                          onPress={() => setFocusMinutes(mins)}
+                          style={[
+                            styles.durationPill,
+                            { backgroundColor: colors.buttonBackground, borderColor: colors.borderSubtle },
+                            isSel && {
+                              borderColor: selectedColor.color,
+                              backgroundColor: selectedColor.tint,
+                            },
+                          ]}>
+                          <Text
+                            style={[
+                              styles.durationPillText,
+                              { color: colors.textSecondary },
+                              isSel && { color: selectedColor.color, fontWeight: '700' },
+                            ]}>
+                            {mins < 60 ? `${mins}m` : mins === 60 ? '1h' : `${mins / 60}h`}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+
+                  <View style={styles.focusOptionRow}>
+                    <View style={{ flex: 1, marginRight: 12 }}>
+                      <Text style={styles.focusOptionTitle}>Allow quit early</Text>
+                      <Text style={styles.focusOptionSub}>Requires 30-second wait barrier</Text>
+                    </View>
+                    <Switch
+                      value={focusAllowQuit}
+                      onValueChange={setFocusAllowQuit}
+                      trackColor={{ false: '#262930', true: selectedColor.color }}
+                      thumbColor="#FFFFFF"
+                    />
+                  </View>
+
+                  <View style={styles.focusOptionRow}>
+                    <View style={{ flex: 1, marginRight: 12 }}>
+                      <Text style={styles.focusOptionTitle}>Partial credit</Text>
+                      <Text style={styles.focusOptionSub}>
+                        {minMinutesForCredit
+                          ? `Check tile if at least ${minMinutesForCredit}m completed`
+                          : 'Must complete full session to fill tile'}
+                      </Text>
+                    </View>
+                    <View style={styles.partialPills}>
+                      {([null, Math.round(focusMinutes / 2)] as const).map((val) => {
+                        const isSel = minMinutesForCredit === val;
+                        return (
+                          <TouchableOpacity
+                            key={String(val)}
+                            onPress={() => setMinMinutesForCredit(val)}
+                            style={[
+                              styles.partialPill,
+                              isSel && {
+                                borderColor: selectedColor.color,
+                                backgroundColor: selectedColor.tint,
+                              },
+                            ]}>
+                            <Text
+                              style={[
+                                styles.partialPillText,
+                                isSel && { color: selectedColor.color, fontWeight: '700' },
+                              ]}>
+                              {val === null ? 'Full' : '50%'}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  </View>
+                </View>
+              )}
+            </View>
           </ScrollView>
+
+          {/* Calendar Date Picker Bottom Sheet Modal */}
+          {isDatePickerOpen && (
+            <CalendarDatePickerSheet
+              visible={isDatePickerOpen}
+              selectedDate={startDate}
+              accentColor={selectedColor.color}
+              onClose={() => setIsDatePickerOpen(false)}
+              onSelectDate={(newDate) => setStartDate(newDate)}
+            />
+          )}
+
+          {/* Time Picker Bottom Sheet for Reminders */}
+          {isReminderPickerOpen && (
+            <TimePickerSheet
+              visible={isReminderPickerOpen}
+              initialTime={reminderTime || '21:00'}
+              initialSeconds={reminderTime?.split(':')[2] ? parseInt(reminderTime.split(':')[2], 10) : 0}
+              initialDays={reminderDays}
+              habitColor={selectedColor.color}
+              onClose={() => setIsReminderPickerOpen(false)}
+              onSave={handleSaveReminder}
+              onTurnOff={handleTurnOffReminder}
+            />
+          )}
 
           {/* Icon Picker Bottom Sheet Modal */}
           {isIconPickerOpen && (
@@ -390,7 +664,6 @@ export function AddHabitModal({
           )}
         </View>
       </SafeAreaView>
-    </Modal>
   );
 }
 
@@ -660,5 +933,125 @@ const styles = StyleSheet.create({
   optionValueText: {
     color: ThemeColors.textSecondary,
     fontSize: 15,
+  },
+  focusSection: {
+    marginTop: 16,
+    backgroundColor: ThemeColors.cardBackground,
+    borderRadius: 14,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#262930',
+  },
+  focusHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  focusTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    flex: 1,
+    marginRight: 10,
+  },
+  focusIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  focusTitleBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  focusTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: ThemeColors.textPrimary,
+  },
+  proBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  proBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+  focusSubtitle: {
+    fontSize: 12,
+    color: ThemeColors.textSecondary,
+    marginTop: 2,
+  },
+  focusDetails: {
+    marginTop: 16,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#252830',
+  },
+  focusSubLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#8A8F9D',
+    marginBottom: 10,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  durationPresetsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 16,
+  },
+  durationPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 10,
+    backgroundColor: '#1E2026',
+    borderWidth: 1.5,
+    borderColor: '#2A2D35',
+  },
+  durationPillText: {
+    fontSize: 14,
+    color: ThemeColors.textSecondary,
+    fontWeight: '500',
+  },
+  focusOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#202228',
+  },
+  focusOptionTitle: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: ThemeColors.textPrimary,
+  },
+  focusOptionSub: {
+    fontSize: 12,
+    color: ThemeColors.textSecondary,
+    marginTop: 2,
+  },
+  partialPills: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  partialPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: '#1E2026',
+    borderWidth: 1.5,
+    borderColor: '#2A2D35',
+  },
+  partialPillText: {
+    fontSize: 12,
+    color: ThemeColors.textSecondary,
+    fontWeight: '500',
   },
 });

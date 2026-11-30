@@ -2,8 +2,10 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { formatDisplayHeaderDate } from '../../../core/services/date.utils';
 import { ThemeColors } from '../../theme/colors';
+import { useThemeColors } from '../../theme/ThemeContext';
 import { IconButton } from '../common/IconButton';
 import { ArchiveIcon, SettingsIcon } from '../common/SvgIcons';
+import { TilestreakLogo } from '../common/TilestreakLogo';
 
 interface DashboardHeaderProps {
   onOpenArchive: () => void;
@@ -16,28 +18,34 @@ export function DashboardHeader({
   onOpenSettings,
   date = new Date(),
 }: DashboardHeaderProps) {
+  const colors = useThemeColors();
   const formattedDate = formatDisplayHeaderDate(date);
 
   return (
     <View style={styles.container}>
       <View style={styles.titleSection}>
-        <Text style={styles.dateSubtitle}>{formattedDate}</Text>
-        <Text style={styles.appTitle}>Tilestreak</Text>
+        <Text style={[styles.dateSubtitle, { color: colors.textSecondary }]}>{formattedDate}</Text>
+        <TilestreakLogo
+          variant="lockup-horizontal"
+          size={28}
+          isDark={colors.isDark}
+          style={styles.logoLockup}
+        />
       </View>
 
       <View style={styles.actionsSection}>
         <IconButton
           onPress={onOpenArchive}
           accessibilityLabel="Archived habits"
-          style={styles.actionButton}>
-          <ArchiveIcon size={22} color={ThemeColors.textPrimary} />
+          style={[styles.actionButton, { backgroundColor: colors.buttonBackground }]}>
+          <ArchiveIcon size={22} color={colors.textPrimary} />
         </IconButton>
 
         <IconButton
           onPress={onOpenSettings}
           accessibilityLabel="Settings"
-          style={styles.actionButton}>
-          <SettingsIcon size={22} color={ThemeColors.textPrimary} />
+          style={[styles.actionButton, { backgroundColor: colors.buttonBackground }]}>
+          <SettingsIcon size={22} color={colors.textPrimary} />
         </IconButton>
       </View>
     </View>
@@ -60,8 +68,11 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '500',
     color: ThemeColors.textSecondary,
-    marginBottom: 2,
+    marginBottom: 4,
     letterSpacing: 0.1,
+  },
+  logoLockup: {
+    paddingVertical: 2,
   },
   appTitle: {
     fontSize: 28,

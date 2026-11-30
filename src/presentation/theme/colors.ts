@@ -1,16 +1,72 @@
-export const ThemeColors = {
+export interface ThemeColorPalette {
+  isDark: boolean;
+  background: string;
+  cardBackground: string;
+  cardBorder: string;
+  buttonBackground: string;
+  buttonHover: string;
+  textPrimary: string;
+  textSecondary: string;
+  textMuted: string;
+  borderInactive: string;
+  borderSubtle: string;
+  cellEmpty: string;
+  fabBackground: string;
+  fabIcon: string;
+  statusBarStyle: 'light' | 'dark';
+}
+
+export const DarkThemeColors: ThemeColorPalette = {
+  isDark: true,
   background: '#0E0F12',
   cardBackground: '#1A1C21',
+  cardBorder: '#2F323A',
   buttonBackground: '#1A1C21',
   buttonHover: '#262930',
   textPrimary: '#F2F3F5',
   textSecondary: '#9A9EA8',
+  textMuted: '#7A7E89',
   borderInactive: '#7A7E89',
   borderSubtle: '#2E3138',
   cellEmpty: 'rgba(255, 255, 255, 0.07)',
   fabBackground: '#F2F3F5',
   fabIcon: '#0E0F12',
-} as const;
+  statusBarStyle: 'light',
+};
+
+export const LightThemeColors: ThemeColorPalette = {
+  isDark: false,
+  background: '#F6F7F9',
+  cardBackground: '#FFFFFF',
+  cardBorder: '#E2E5EA',
+  buttonBackground: '#FFFFFF',
+  buttonHover: '#EDF0F4',
+  textPrimary: '#121418',
+  textSecondary: '#636A78',
+  textMuted: '#949BA8',
+  borderInactive: '#CBD2DC',
+  borderSubtle: '#E2E5EA',
+  cellEmpty: 'rgba(0, 0, 0, 0.06)',
+  fabBackground: '#121418',
+  fabIcon: '#FFFFFF',
+  statusBarStyle: 'dark',
+};
+
+let currentPalette: ThemeColorPalette = DarkThemeColors;
+
+export function setActiveThemePalette(palette: ThemeColorPalette) {
+  currentPalette = palette;
+}
+
+export function getCurrentThemePalette(): ThemeColorPalette {
+  return currentPalette;
+}
+
+export const ThemeColors: ThemeColorPalette = new Proxy({} as ThemeColorPalette, {
+  get(_target, prop: string) {
+    return (currentPalette as any)[prop] ?? (DarkThemeColors as any)[prop];
+  },
+});
 
 export interface ColorOption {
   name: string;

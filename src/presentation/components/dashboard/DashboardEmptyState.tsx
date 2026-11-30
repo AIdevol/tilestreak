@@ -6,6 +6,8 @@ import {
   View,
 } from 'react-native';
 import { ThemeColors } from '../../theme/colors';
+import { useThemeColors } from '../../theme/ThemeContext';
+import { useTranslation } from '../../../i18n/useTranslation';
 
 interface DashboardEmptyStateProps {
   onCreateHabit: () => void;
@@ -21,6 +23,8 @@ const NUM_COLUMNS = 10;
 const NUM_ROWS = 5;
 
 export function DashboardEmptyState({ onCreateHabit }: DashboardEmptyStateProps) {
+  const colors = useThemeColors();
+  const { t } = useTranslation();
   // Precompute the decorative rising streak matrix (10 columns x 5 rows)
   const columns = useMemo(() => {
     const cols: TileCellData[][] = [];
@@ -37,7 +41,7 @@ export function DashboardEmptyState({ onCreateHabit }: DashboardEmptyStateProps)
           id: `col-${c}-row-${r}`,
           backgroundColor: isLit
             ? `rgba(76, 175, 80, ${opacity})`
-            : ThemeColors.cellEmpty,
+            : colors.cellEmpty,
         });
       }
 
@@ -45,7 +49,7 @@ export function DashboardEmptyState({ onCreateHabit }: DashboardEmptyStateProps)
     }
 
     return cols;
-  }, []);
+  }, [colors.cellEmpty]);
 
   return (
     <View style={styles.container}>
@@ -67,21 +71,24 @@ export function DashboardEmptyState({ onCreateHabit }: DashboardEmptyStateProps)
       </View>
 
       {/* Title & Description */}
-      <Text style={styles.title}>No habits yet</Text>
-      <Text style={styles.subtitle}>
-        Create a habit and watch your grid fill in, one tile at a time.
+      <Text style={[styles.title, { color: colors.textPrimary }]}>{t.dashboard.emptyTitle}</Text>
+      <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+        {t.dashboard.emptySubtitle}
       </Text>
 
       {/* Primary Action Button */}
       <Pressable
         onPress={onCreateHabit}
         accessibilityRole="button"
-        accessibilityLabel="Create your first habit"
+        accessibilityLabel={t.dashboard.createFirstHabit}
         style={({ pressed }) => [
           styles.actionButton,
+          { backgroundColor: colors.textPrimary },
           pressed && styles.actionButtonPressed,
         ]}>
-        <Text style={styles.actionButtonText}>Create your first habit</Text>
+        <Text style={[styles.actionButtonText, { color: colors.isDark ? '#0E0F12' : '#FFFFFF' }]}>
+          {t.dashboard.createFirstHabit}
+        </Text>
       </Pressable>
     </View>
   );

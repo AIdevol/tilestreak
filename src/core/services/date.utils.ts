@@ -86,3 +86,47 @@ export function getStartOfWeekMonday(date: Date): Date {
   d.setHours(0, 0, 0, 0);
   return d;
 }
+
+/**
+ * Parses time string like "7:30", "09:00", "7:30:45 PM", "14:00:30" into 24h { hours, minutes, seconds }
+ */
+export function parseTimeString(
+  timeStr?: string,
+  explicitAmPm?: 'AM' | 'PM',
+  explicitSeconds?: number
+): { hours: number; minutes: number; seconds: number } | null {
+  if (!timeStr || typeof timeStr !== 'string') return null;
+  const trimmed = timeStr.trim();
+  if (!trimmed) return null;
+
+  let ampm = explicitAmPm;
+  const upper = trimmed.toUpperCase();
+  if (upper.includes('AM')) {
+    ampm = 'AM';
+  } else if (upper.includes('PM')) {
+    ampm = 'PM';
+  }
+
+  const clean = trimmed.replace(/[^\d:]/g, '');
+  const parts = clean.split(':');
+  if (!parts[0]) return null;
+
+  let hours = parseInt(parts[0], 10);
+  const minutes = parts[1] ? parseInt(parts[1], 10) : 0;
+  const seconds =
+    explicitSeconds !== undefined
+      ? explicitSeconds
+      : parts[2]
+      ? parseInt(parts[2], 10)
+      : 0;
+
+  if (isNaN(hours) || isNaN(minutes)) return null;
+
+  if (ampm === 'PM' && hours < 12) {
+    hours += 12;
+  } else if (ampm === 'AM' && hours === 12) {
+    hours = 0;
+  }
+
+  return { hours, minutes, seconds: isNaN(seconds) ? 0 : seconds };
+}

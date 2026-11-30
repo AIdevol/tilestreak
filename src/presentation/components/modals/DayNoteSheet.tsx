@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   StyleSheet,
@@ -12,97 +10,63 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CloseIcon } from '../common/SvgIcons';
+import { CheckmarkIcon, CloseIcon, TrashIcon } from '../common/SvgIcons';
+import { useThemeColors } from '../../theme/ThemeContext';
+import { HeroModal } from './HeroModal';
+import { hapticsService } from '../../../services/haptics';
 
-export interface DayNoteSheetProps {
-  visible: boolean;
-  dateStr: string;
+interface DayNoteSheetProps {
+  visible?: boolean;
+  dateStr?: string;
+  dateString?: string;
   formattedDate: string;
+  habitColor: string;
   initialNote?: string;
-  habitColor?: string;
   isDone?: boolean;
   onClose: () => void;
-  onSave: (note: string, shouldMarkDone?: boolean) => void;
+  onSave: (note: string, markDone?: boolean) => void;
   onDelete: () => void;
 }
 
-export function DayNoteSheet(props: DayNoteSheetProps) {
-  if (!props.visible) return null;
-
-  return (
-    <Modal
-      visible={props.visible}
-      transparent={true}
-      animationType="fade"
-      onRequestClose={props.onClose}>
-      <DayNoteSheetInner
-        key={`${props.dateStr}-${props.initialNote || ''}`}
-        {...props}
-      />
-    </Modal>
-  );
-}
-
-function DayNoteSheetInner({
+export function DayNoteSheet({
+  visible = true,
   formattedDate,
+  habitColor,
   initialNote = '',
-  habitColor = '#4CAF50',
   isDone = false,
   onClose,
   onSave,
   onDelete,
 }: DayNoteSheetProps) {
   const insets = useSafeAreaInsets();
+  const colors = useThemeColors();
   const [noteText, setNoteText] = useState<string>(initialNote);
+  const [isMarkDoneModalVisible, setIsMarkDoneModalVisible] = useState(false);
+  const [isDeleteModalVisible, setIsDeleteModalVisible] = useState(false);
+
+  if (!visible) return null;
 
   const handleSavePress = () => {
+    hapticsService.light();
     const trimmed = noteText.trim();
 
     // If day is not done and note is non-empty, prompt user to optionally mark done
     if (!isDone && trimmed.length > 0) {
-      Alert.alert(
-        'Mark as done?',
-        'Would you also like to mark this day as completed?',
-        [
-          {
-            text: 'Keep not done',
-            style: 'cancel',
-            onPress: () => {
-              onSave(trimmed, false);
-            },
-          },
-          {
-            text: 'Mark done',
-            style: 'default',
-            onPress: () => {
-              onSave(trimmed, true);
-            },
-          },
-        ]
-      );
+      setIsMarkDoneModalVisible(true);
     } else {
       onSave(trimmed);
     }
   };
 
   const handleDeletePress = () => {
-    Alert.alert(
-      'Delete note',
-      'Are you sure you want to remove the note for this day?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: onDelete,
-        },
-      ]
-    );
+    hapticsService.warning();
+    setIsDeleteModalVisible(true);
   };
 
   const hasExistingNote = Boolean(initialNote && initialNote.trim().length > 0);
 
   return (
+    <>
       <Pressable style={styles.backdrop} onPress={onClose}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -110,42 +74,49 @@ function DayNoteSheetInner({
           <Pressable
             style={[
               styles.sheetContainer,
-              { paddingBottom: Math.max(28, insets.bottom + 16) },
+              {
+                backgroundColor: colors.cardBackground,
+                paddingBottom: Math.max(28, insets.bottom + 16),
+              },
             ]}
             onPress={(e) => e.stopPropagation()}>
             {/* Grab Handle */}
-            <View style={styles.handle} />
+            <View style={[styles.handle, { backgroundColor: colors.borderInactive }]} />
 
             {/* Header */}
             <View style={styles.header}>
               <View style={styles.titleColumn}>
-                <Text style={styles.subtitle}>Day note</Text>
-                <Text style={styles.title} numberOfLines={1}>
+                <Text style={[styles.subtitle, { color: colors.textSecondary }]}>Day note</Text>
+                <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={1}>
                   {formattedDate}
                 </Text>
               </View>
 
               <TouchableOpacity
-                style={styles.closeButton}
+                style={[styles.closeButton, { backgroundColor: colors.buttonBackground }]}
                 onPress={onClose}
                 activeOpacity={0.7}
                 accessibilityRole="button"
                 accessibilityLabel="Close">
-                <CloseIcon size={18} color="#F2F3F5" strokeWidth={2} />
+                <CloseIcon size={18} color={colors.textPrimary} strokeWidth={2} />
               </TouchableOpacity>
             </View>
 
             {/* Note Input */}
-            <Text style={styles.inputLabel}>Note</Text>
+            <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>Note</Text>
             <TextInput
               style={[
                 styles.textArea,
-                { borderColor: habitColor },
+                {
+                  backgroundColor: colors.buttonBackground,
+                  borderColor: habitColor,
+                  color: colors.textPrimary,
+                },
               ]}
               value={noteText}
               onChangeText={setNoteText}
               placeholder="Finished chapter 6. Slower pace tonight but kept the streak alive."
-              placeholderTextColor="#626672"
+              placeholderTextColor={colors.textMuted}
               multiline={true}
               numberOfLines={4}
               maxLength={280}
@@ -155,17 +126,17 @@ function DayNoteSheetInner({
 
             {/* Helper & Character Count Row */}
             <View style={styles.helperRow}>
-              <Text style={styles.helperText}>
+              <Text style={[styles.helperText, { color: colors.textSecondary }]}>
                 Saving a note on an empty day asks to mark it done.
               </Text>
-              <Text style={styles.counterText}>{noteText.length}/280</Text>
+              <Text style={[styles.counterText, { color: colors.textSecondary }]}>{noteText.length}/280</Text>
             </View>
 
             {/* Action Buttons: Delete note & Save */}
             <View style={styles.buttonRow}>
               {hasExistingNote ? (
                 <TouchableOpacity
-                  style={styles.deleteButton}
+                  style={[styles.deleteButton, { backgroundColor: colors.buttonBackground }]}
                   onPress={handleDeletePress}
                   activeOpacity={0.7}
                   accessibilityRole="button"
@@ -174,27 +145,79 @@ function DayNoteSheetInner({
                 </TouchableOpacity>
               ) : (
                 <TouchableOpacity
-                  style={styles.cancelButton}
+                  style={[styles.cancelButton, { backgroundColor: colors.buttonBackground }]}
                   onPress={onClose}
                   activeOpacity={0.7}
                   accessibilityRole="button"
                   accessibilityLabel="Cancel">
-                  <Text style={styles.cancelButtonText}>Cancel</Text>
+                  <Text style={[styles.cancelButtonText, { color: colors.textPrimary }]}>Cancel</Text>
                 </TouchableOpacity>
               )}
 
               <TouchableOpacity
-                style={styles.saveButton}
+                style={[styles.saveButton, { backgroundColor: colors.fabBackground }]}
                 onPress={handleSavePress}
                 activeOpacity={0.8}
                 accessibilityRole="button"
                 accessibilityLabel="Save">
-                <Text style={styles.saveButtonText}>Save</Text>
+                <Text style={[styles.saveButtonText, { color: colors.fabIcon }]}>Save</Text>
               </TouchableOpacity>
             </View>
           </Pressable>
         </KeyboardAvoidingView>
       </Pressable>
+
+      {/* Mark As Done Prompt Hero Modal */}
+      <HeroModal
+        visible={isMarkDoneModalVisible}
+        onClose={() => {
+          setIsMarkDoneModalVisible(false);
+          onSave(noteText.trim(), false);
+        }}
+        heroColor={habitColor}
+        tagText="MARK COMPLETED"
+        icon={<CheckmarkIcon size={34} color="#FFFFFF" strokeWidth={3} />}
+        title="Mark as done?"
+        description="Would you also like to mark this day as completed?"
+        primaryButton={{
+          text: 'Mark done',
+          onPress: () => {
+            setIsMarkDoneModalVisible(false);
+            onSave(noteText.trim(), true);
+          },
+        }}
+        secondaryButton={{
+          text: 'Keep not done',
+          onPress: () => {
+            setIsMarkDoneModalVisible(false);
+            onSave(noteText.trim(), false);
+          },
+        }}
+      />
+
+      {/* Delete Note Prompt Hero Modal */}
+      <HeroModal
+        visible={isDeleteModalVisible}
+        onClose={() => setIsDeleteModalVisible(false)}
+        heroColor="#EF4444"
+        tagText="DELETE NOTE"
+        icon={<TrashIcon size={32} color="#FFFFFF" strokeWidth={2} />}
+        title="Delete note?"
+        description="Remove the note for this day."
+        primaryButton={{
+          text: 'Delete',
+          variant: 'danger',
+          onPress: () => {
+            setIsDeleteModalVisible(false);
+            onDelete();
+          },
+        }}
+        secondaryButton={{
+          text: 'Cancel',
+          onPress: () => setIsDeleteModalVisible(false),
+        }}
+      />
+    </>
   );
 }
 
@@ -209,7 +232,6 @@ const styles = StyleSheet.create({
   },
   sheetContainer: {
     width: '100%',
-    backgroundColor: '#1A1C21',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingHorizontal: 16,
@@ -218,8 +240,8 @@ const styles = StyleSheet.create({
       ios: {
         shadowColor: '#000',
         shadowOffset: { width: 0, height: -12 },
-        shadowOpacity: 0.5,
-        shadowRadius: 40,
+        shadowOpacity: 0.35,
+        shadowRadius: 24,
       },
       android: {
         elevation: 24,
@@ -230,7 +252,6 @@ const styles = StyleSheet.create({
     width: 40,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#4A4E58',
     alignSelf: 'center',
     marginBottom: 14,
   },
@@ -247,36 +268,30 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 12,
     fontWeight: '500',
-    color: '#9A9EA8',
   },
   title: {
     fontSize: 18,
     fontWeight: '600',
     lineHeight: 24,
-    color: '#F2F3F5',
     marginTop: 2,
   },
   closeButton: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#2A2D34',
     alignItems: 'center',
     justifyContent: 'center',
   },
   inputLabel: {
     fontSize: 12,
     fontWeight: '500',
-    color: '#9A9EA8',
     marginBottom: 6,
   },
   textArea: {
     width: '100%',
     height: 132,
     borderRadius: 12,
-    backgroundColor: '#0E0F12',
     borderWidth: 2,
-    color: '#F2F3F5',
     fontSize: 16,
     lineHeight: 23,
     paddingHorizontal: 14,
@@ -284,68 +299,57 @@ const styles = StyleSheet.create({
   },
   helperRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
     marginTop: 8,
   },
   helperText: {
-    flex: 1,
     fontSize: 12,
     fontWeight: '500',
-    color: '#9A9EA8',
+    flex: 1,
     marginRight: 8,
   },
   counterText: {
     fontSize: 12,
     fontWeight: '500',
-    color: '#9A9EA8',
   },
   buttonRow: {
-    marginTop: 20,
     flexDirection: 'row',
-    gap: 10,
+    gap: 8,
+    marginTop: 18,
   },
   deleteButton: {
     flex: 1,
-    height: 52,
+    height: 48,
     borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: '#FF5A5F',
-    backgroundColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },
   deleteButtonText: {
-    color: '#FF5A5F',
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '600',
+    color: '#FF5A5F',
   },
   cancelButton: {
     flex: 1,
-    height: 52,
+    height: 48,
     borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: '#626672',
-    backgroundColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },
   cancelButtonText: {
-    color: '#9A9EA8',
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '600',
   },
   saveButton: {
     flex: 1,
-    height: 52,
+    height: 48,
     borderRadius: 14,
-    backgroundColor: '#F2F3F5',
     alignItems: 'center',
     justifyContent: 'center',
   },
   saveButtonText: {
-    color: '#0E0F12',
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '600',
   },
 });
